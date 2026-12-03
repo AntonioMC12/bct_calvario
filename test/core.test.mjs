@@ -664,3 +664,31 @@ test('edición de obras, PDF privado, duplicados, validación por Dirección y b
   assert.equal((await musician(file)).status,403);
   assert.equal((await musician('/dashboard')).status,403);
 });
+
+test('Dirección concede su rol a músicos con cuenta y bloquea escaladas no autorizadas', async () => {
+  const target = randomUUID();
+  await db.prepare(`INSERT INTO members(id,email,password,name,instrument,voice,role,status,created_at)
+    VALUES (?, ?, ?, 'Nuevo responsable', '', '', 'musician', 'active', ?)`)
+    .run(target,'responsable@test.invalid',await hashPassword(secret),new Date().toISOString());
+  const promoted = client();
+  assert.equal((await promoted('/login','POST',{ email:'responsable@test.invalid',password:secret })).status,200);
+  const route = '/management/members/' + target + '/grant-director';
+  assert.equal((await client()(route,'POST',{})).status,401);
+  assert.equal((await musician(route,'POST',{})).status,403);
+  assert.equal((await promoted(route,'POST',{})).status,403);
+  assert.equal((await director('/management/members/' + ids.director + '/grant-director','POST',{})).status,409);
+  const roster = await director('/management/members','POST',{ name:'Sin cuenta',instrument:'',voice:'' });
+  assert.equal((await director('/management/members/' + roster.data.id + '/grant-director','POST',{})).status,409);
+  await db.prepare("UPDATE members SET status = 'inactive' WHERE id = ?").run(target);
+  assert.equal((await director(route,'POST',{})).status,409);
+  await db.prepare("UPDATE members SET status = 'active' WHERE id = ?").run(target);
+  assert.equal((await director(route,'POST',{})).status,200);
+  assert.equal((await db.prepare('SELECT role FROM members WHERE id = ?').get(target)).role,'director');
+  assert.equal((await promoted('/management')).status,200);
+  assert.equal((await promoted('/management/members/' + roster.data.id + '/grant-director','POST',{})).status,409);
+  assert.equal((await admin(route,'POST',{})).status,409);
+  const audit = await db.prepare("SELECT actor_id FROM audit WHERE action = 'member.grant_director' AND target = ?").get(target);
+  assert.equal(audit.actor_id,ids.director);
+  await db.prepare('UPDATE members SET email = ? WHERE id = ?').run('segunda-cuenta@test.invalid',roster.data.id);
+  assert.equal((await promoted('/management/members/' + roster.data.id + '/grant-director','POST',{})).status,200);
+});

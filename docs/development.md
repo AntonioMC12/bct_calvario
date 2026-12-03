@@ -1,5 +1,12 @@
 # Seguimiento del desarrollo
 
+## 2026-12-03 · Conceder Dirección desde el directorio
+
+- RF05–RF08 y CP01. Un director activo puede conceder Dirección desde Gestión → Directorio → Editar ficha a un músico activo con cuenta. Se confirma el alcance de los permisos y se registra actor, destinatario y fecha en auditoría.
+- La API comprueba el rol y la membresía activa, también dentro de la transacción. Rechaza músicos sin cuenta, miembros inactivos y usuarios que ya tienen Dirección. No se modifica la contraseña ni los datos musicales. El nuevo rol se aplica en las siguientes peticiones; una sesión abierta puede necesitar recargar para mostrar Gestión.
+- Verificación: check, 34 pruebas generales y 30 PostgreSQL. Cobertura de acceso anónimo, músico, autopromoción, inactivos, fichas sin cuenta, repetición, auditoría y concesión por el nuevo director. En demo aislada se recorrió el directorio, se canceló la confirmación y después se concedió el rol, visible en el listado.
+- Caché PWA v33. API desplegada y health ready; se inicia la publicación del cliente en Pages. No requiere migración del esquema.
+
 ## 2026-12-03 · Material por categorías
 
 - Se retira el código de formularios, fichas, solicitudes y préstamos visibles. Se conserva internamente por compatibilidad y se genera automáticamente para nuevas fichas.

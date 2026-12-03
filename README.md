@@ -54,6 +54,8 @@ npm start
 
 El servidor escucha en la interfaz local. `PORT` cambia el puerto y `CALVARIO_DB` cambia el archivo de base de datos, que por defecto es `data/calvario.sqlite`. Ejecuta `npm ci` tras clonar o actualizar las dependencias. La interfaz se sirve sin compilar.
 
+Un director puede conceder el rol de Dirección a un músico activo con cuenta desde **Gestión → Directorio → Editar ficha → Conceder rol de Dirección**, confirmando la operación. El nuevo director tendrá los mismos permisos de gestión y podrá conceder ese rol a otros.
+
 Para crear la primera cuenta de gestión en desarrollo, define `CALVARIO_PASSWORD` en un entorno privado y ejecuta uno de estos comandos:
 
 ```sh

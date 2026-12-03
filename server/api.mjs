@@ -4,7 +4,7 @@ import { checkPassword, endSession, expiredCookie, getMember, hashPassword, sess
 import { attendanceReport, calendarFile, cancelEvent, eventById, eventDetail, eventList, notify, saveEvent, saveIntention, savePresence, sendDueReminders } from './events.mjs';
 import { canManage, managementRoles } from '../src/roles.js';
 import { catalog, saveWork, servePdf, approveScore, discardScore, exportScores, uploadPdf } from './music.mjs';
-import { deactivateMember, reviewMember, saveMember } from './members.mjs';
+import { grantDirector, deactivateMember, reviewMember, saveMember } from './members.mjs';
 import { changeMaterial, materialDirectory, saveMaterial, personalMaterial, requestMaterial, resolveMaterialRequest } from './material.mjs';
 import { validateMusicalSelection, catalogValues, removeCatalogValue, saveCatalogValue } from './catalog-values.mjs';
 import { formation, saveFormation, saveTemplate } from './formations.mjs';
@@ -212,6 +212,11 @@ export function createApi(db, { sendMail, accountClock, google, push, publicSite
 
     if (method === 'POST' && pathname === '/api/management/members') {
       return json(response, 201, await saveMember(db, member, await inputFor(managementRoles)));
+    }
+    const directorRoleRoute = pathname.match(/^\/api\/management\/members\/([\w-]+)\/grant-director$/);
+    if (method === 'POST' && directorRoleRoute) {
+      await inputFor(managementRoles);
+      return json(response,200,await grantDirector(db,member,directorRoleRoute[1]));
     }
     const memberRoute = pathname.match(/^\/api\/management\/members\/([\w-]+)(\/deactivate)?$/);
     if (memberRoute) {

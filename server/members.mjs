@@ -84,3 +84,17 @@ export async function deactivateMember(db, id, actorId = null) {
     return { id, status:'inactive' };
   });
 }
+
+export async function grantDirector(db, actor, id) {
+  return transaction(db, async () => {
+    const manager = await db.prepare("SELECT id FROM members WHERE id = ? AND status = 'active' AND role = 'director'").get(actor.id);
+    requireThat(manager,403,'Solo Dirección puede conceder este rol.');
+    const result = await db.prepare(`
+      UPDATE members SET role = 'director'
+      WHERE id = ? AND status = 'active' AND role = 'musician' AND email IS NOT NULL
+    `).run(id);
+    requireThat(result.changes,409,'Selecciona un músico activo con cuenta que todavía no sea de Dirección.');
+    await audit(db,actor.id,'member.grant_director',id);
+    return { id,role:'director' };
+  });
+}
