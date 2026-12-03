@@ -563,9 +563,7 @@ summary { cursor: pointer; min-height: 36px; font-weight: 650; }
   text-align: center; text-decoration: none; font-size: .82rem; font-weight: 600; color: var(--stone);
 }
 .access-switcher a[aria-current] { color: var(--ink); font-weight: 800; }
-.access-entry .google-access { display: grid; grid-template-columns: minmax(0,1fr) auto; gap: .45rem; }
-.access-entry .google-access .form-error { grid-column: 1 / -1; }
-.access-entry .google-access .quiet { background: transparent; padding-inline: .5rem; font-size: .73rem; }
+.access-entry .google-access { display: grid; gap: .45rem; }
 .access-entry .access-help { margin-top: .7rem; padding-top: .55rem; }
 .access-parts { gap: .55rem; }
 .access-parts label { min-width: 0; align-content: end; }
@@ -622,7 +620,6 @@ summary { cursor: pointer; min-height: 36px; font-weight: 650; }
   .access-entry .auth-divider { display: none; }
   .access-entry .google-access { margin-top: .55rem; }
   .access-entry .button.google-button { padding-inline: .4rem; gap: .4rem; font-size: .79rem; }
-  .access-entry .google-access .quiet { padding-inline: .3rem; }
   .access-entry .access-panel { padding-bottom: max(8px,env(safe-area-inset-bottom,0px)); }
   .access-entry .auth-label .text-link { min-height: 18px; }
 }

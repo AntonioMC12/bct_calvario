@@ -142,7 +142,6 @@ export function access(shell, ctx, route, id) {
   const federated = google ? '<p class="auth-divider">O accede mediante</p>' +
     '<form class="google-access" id="google-form">' + errorRegion +
     googleButton('Continuar con Google') +
-    button('Otra cuenta','quiet','type="submit" data-choose-account="true" aria-label="Usar otra cuenta de Google" disabled') +
     '</form>' : '';
   if (member && member.status !== 'active') {
     showAccess(shell,accountStatus(member));

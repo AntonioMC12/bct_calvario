@@ -1,5 +1,9 @@
 # Seguimiento del desarrollo
 
+## 2026-12-03 · Botón de acceso con Google
+
+- Se retira «Otra cuenta» y «Continuar con Google» ocupa todo el ancho en ambos formularios. Caché PWA v39.
+
 ## 2026-12-03 · Acceso móvil según la referencia
 
 - RF05–RF08 y CP01. Se recompone la pantalla de entrada con la foto, el escudo y el panel de la referencia. El selector cambia entre Iniciar sesión y Solicitar acceso por las rutas existentes. Google sigue disponible en ambos formularios cuando está configurado. Se conserva la contraseña en el alta por correo y el campo de voz cuando corresponde.
