@@ -23,7 +23,7 @@ La base se reutiliza al volver a arrancar. Si necesitas otra contraseña de prue
 
 ## Piloto en GitHub Pages y Supabase
 
-La [aplicación del piloto](https://antoniomc12.github.io/bct_calvario/) se publica desde la raíz de la rama `gh-pages`. Pages sirve la PWA. La función `calvario-api` del proyecto Supabase `vsmmpccqaywetuiyhevm` ejecuta la API y conecta con el esquema privado `calvario`. El navegador almacena temporalmente la sesión del piloto en la pestaña. En desarrollo local, el servidor sigue usando su cookie HTTP-only.
+La [aplicación del piloto](https://antoniomc12.github.io/bct_calvario/) se publica desde la raíz de la rama `gh-pages`. Pages sirve la PWA. La función `calvario-api` del proyecto Supabase `vsmmpccqaywetuiyhevm` ejecuta la API y conecta con el esquema privado `calvario`. El navegador conserva la sesión del piloto en este dispositivo al cerrar la pestaña o la aplicación instalada. Las nuevas sesiones duran hasta 365 días, salvo cierre de sesión, cambio de contraseña o baja. En desarrollo local, el servidor sigue usando su cookie HTTP-only.
 
 Con Node.js 24 y la CLI de Supabase 3.3, genera ambos paquetes desde PowerShell en la raíz del repositorio. Utiliza una ruta de salida nueva en cada compilación.
 
@@ -108,6 +108,10 @@ Para preparar una instancia de piloto, usa `.env.example` como referencia. Confi
 4. Arranca con `node --env-file=.env scripts/serve.mjs`. Para probar con los datos ficticios, usa `node --env-file=.env scripts/demo.mjs`.
 
 Quien ya tenga cuenta inicia sesión con su contraseña y vincula el mismo correo desde **Perfil → Acceso con Google**. Quien use Google por primera vez completa nombre e instrumento y solicita acceso. Dirección aprueba las altas y puede vincularlas a fichas existentes. La recuperación por correo de Calvario se aplica a las cuentas con contraseña.
+
+El acceso habitual con Google aprovecha la sesión del navegador sin forzar el selector. **Usar otra cuenta de Google** permite elegir una distinta. Desde Perfil, **Cerrar sesión / cambiar de cuenta** elimina la sesión de Calvario.
+
+La redirección móvil requiere servir el helper de Firebase en el mismo dominio, en **/__/auth/**, autorizar ese dominio y su URI de retorno en Firebase/Google y configurar **CALVARIO_FIREBASE_AUTH_DOMAIN**. En GitHub Pages, mientras el helper esté en el dominio externo de Firebase, se mantiene la ventana emergente para evitar los bloqueos de almacenamiento de terceros de Safari. Consulta las [opciones oficiales de Firebase](https://firebase.google.com/docs/auth/web/redirect-best-practices).
 
 ## Activar Web Push
 

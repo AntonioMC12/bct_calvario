@@ -3,33 +3,41 @@ import { apiBase } from './runtime.js';
 export const hosted = apiBase !== '/api';
 const key = 'calvario:session:' + new URL('../',import.meta.url).pathname;
 const pendingKey = key + ':logout';
-let session = hosted ? sessionStorage.getItem(key) : null;
+const read = (storage,name) => { try { return storage.getItem(name); } catch { return null; } };
+const write = (storage,name,value) => { try { value === null ? storage.removeItem(name) : storage.setItem(name,value); } catch {} };
+let session = hosted ? read(localStorage,key) || read(sessionStorage,key) : null;
+if (hosted && session) {
+  write(localStorage,key,session);
+  write(sessionStorage,key,null);
+}
 
 export function suspendSession() {
-  if (hosted && session) sessionStorage.setItem(pendingKey,session);
+  if (hosted && session) write(localStorage,pendingKey,session);
   clearSession();
 }
 
 export function clearSession() {
   session = null;
-  if (hosted) sessionStorage.removeItem(key);
+  if (hosted) write(localStorage,key,null);
+  write(sessionStorage,key,null);
 }
 
 export function captureSession(path,result) {
   if (!hosted) return;
   if (path === '/logout') {
-    sessionStorage.removeItem(pendingKey);
+    write(localStorage,pendingKey,null);
+    write(sessionStorage,pendingKey,null);
     clearSession();
   } else if (typeof result.sessionToken === 'string' && /^[a-f0-9]{64}$/.test(result.sessionToken)) {
     session = result.sessionToken;
-    sessionStorage.setItem(key,session);
+    write(localStorage,key,session);
     delete result.sessionToken;
   }
 }
 
 export function backend(path, options = {}) {
   const headers = new Headers(options.headers);
-  const token = path === '/logout' && hosted ? session || sessionStorage.getItem(pendingKey) : session;
+  const token = path === '/logout' && hosted ? session || read(localStorage,pendingKey) || read(sessionStorage,pendingKey) : session;
   if (token) headers.set('X-Calvario-Session',token);
   return fetch(apiBase + path,{ cache:'no-store', ...options,headers,
     credentials:hosted ? 'omit' : 'same-origin' });

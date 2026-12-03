@@ -63,6 +63,12 @@ test('Pages solo publica recursos estáticos y la API Edge conserva la autorizac
     assert.equal(login.headers.has('set-cookie'),false);
     const { sessionToken } = await login.json();
     assert.match(sessionToken,/^[a-f0-9]{64}$/);
+    const stored = await db.prepare('SELECT expires FROM sessions WHERE token = ?').get(digest(sessionToken));
+    assert.ok(stored.expires > Date.now() + 364 * 86400000);
+    assert.ok(stored.expires <= Date.now() + 365 * 86400000);
+    await db.prepare('UPDATE sessions SET expires = ? WHERE token = ?').run(Date.now() - 1,digest(sessionToken));
+    assert.equal((await request('/api/dashboard','GET',null,sessionToken)).status,401);
+    await db.prepare('UPDATE sessions SET expires = ? WHERE token = ?').run(stored.expires,digest(sessionToken));
     const data = await request('/api/dashboard','GET',null,sessionToken);
     assert.equal(data.status,200);
     assert.equal((await data.json()).member.id,'test');

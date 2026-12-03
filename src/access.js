@@ -135,7 +135,8 @@ export function access(shell, ctx, route, id) {
   const google = !member && !ctx.state.offline && ctx.state.google;
   const federated = '<p class="auth-divider">O accede mediante</p><form class="stack google-access" id="google-form"' +
     (google ? '' : ' aria-label="Acceso con Google no disponible" title="Acceso con Google no disponible"') + '>' +
-    errorRegion + googleButton('Acceder con Google') + '</form>';
+    errorRegion + googleButton('Acceder con Google') +
+    button('Usar otra cuenta de Google','quiet','type="submit" data-choose-account="true" disabled') + '</form>';
   showAccess(shell,member && member.status !== 'active' ? accountStatus(member) :
     accessForm(requesting,ctx.state.offline,ctx.state.mailEnabled,ctx.state.catalogValues) +
     (!requesting || google ? federated : '') + (requesting ? '' : accessFooter(ctx.state.mailEnabled)));
@@ -149,7 +150,7 @@ export function access(shell, ctx, route, id) {
       if (error.code !== 'profile_required') throw error;
       googleRegistration(shell.querySelector('.access-content'),ctx,idToken);
     }
-  });
+  },{ login:true });
   shell.querySelector('#retry')?.addEventListener('click',ctx.bootstrap);
   shell.querySelector('#signout')?.addEventListener('click',() => ctx.logout().catch(error => ctx.toast(error.message)));
   const resend = shell.querySelector('#resend-link');

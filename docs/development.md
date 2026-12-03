@@ -1,5 +1,14 @@
 # Seguimiento del desarrollo
 
+## 2026-12-03 · Sesión persistente y acceso Google
+
+- RF05–RF08 y CP01. Por petición del usuario, las nuevas sesiones caducan a los 365 días tanto en el piloto como en local. Se mantienen la revocación por cierre, cambio de contraseña y baja. Las sesiones existentes conservan su caducidad; se aplica el año al volver a entrar.
+- El piloto migra el token de sessionStorage a localStorage para conservarlo al cerrar la pestaña o la PWA. La salida sin conexión conserva por separado el token a revocar y no lo utiliza para consultar datos; al reconectar se revoca y elimina. No cambia el esquema.
+- Google deja de forzar select_account en el acceso habitual. Usar otra cuenta de Google sí abre el selector; Perfil ofrece Cerrar sesión / cambiar de cuenta. Vincular una cuenta conserva el selector y popup, sin guardar la contraseña.
+- Se implementa retorno de signInWithRedirect en móvil/iPad con persistencia temporal y marcador de operación consumido una sola vez. Solo se activa si authDomain coincide con el host: el helper debe servirse en /__/auth/ según https://firebase.google.com/docs/auth/web/redirect-best-practices. CALVARIO_FIREBASE_AUTH_DOMAIN permite configurar ese dominio. GitHub Pages actual usa un dominio Firebase externo, por lo que mantiene popup: habilitar redirección móvil real queda pendiente de disponer del helper en el mismo sitio. No se realiza una migración de alojamiento en esta entrega.
+- Verificación: check, 36 pruebas generales y 30 PostgreSQL. Se prueban reapertura, migración de sesión, cierre sin conexión y revocación, expiración anual, selector normal/otra cuenta, retorno único de redirect y alternativa popup. Navegador: SDK Google carga y habilita acceso, inicio de sesión de prueba, cierre/reapertura conservando acceso y salida desde Perfil. No se dispone de iPhone físico ni se completa OAuth real con una cuenta personal.
+- Caché PWA v34. API desplegada con health ready; se inicia la publicación en Pages, autorizada por el usuario. La comprobación OAuth completa en iPhone sigue pendiente.
+
 ## 2026-12-03 · Conceder Dirección desde el directorio
 
 - RF05–RF08 y CP01. Un director activo puede conceder Dirección desde Gestión → Directorio → Editar ficha a un músico activo con cuenta. Se confirma el alcance de los permisos y se registra actor, destinatario y fecha en auditoría.

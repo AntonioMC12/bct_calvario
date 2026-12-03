@@ -16,16 +16,16 @@ export async function checkPassword(secret, hash) {
   return timingSafeEqual(calculated, Buffer.from(expected, 'hex'));
 }
 
-const LIFETIME = 7 * 86400;
+export const SESSION_LIFETIME = 365 * 86400;
 const cookie = (value, secure) => 'calvario_session=' + value + '; HttpOnly; SameSite=Strict; Path=/' +
   (secure ? '; Secure' : '');
 export const expiredCookie = secure => cookie('',secure) + '; Max-Age=0';
-export const sessionCookie = (token,secure) => cookie(token,secure) + '; Max-Age=' + LIFETIME;
+export const sessionCookie = (token,secure) => cookie(token,secure) + '; Max-Age=' + SESSION_LIFETIME;
 
 export async function startSession(db, memberId, hosted = false) {
   const token = randomBytes(32).toString('hex');
   await db.prepare('DELETE FROM sessions WHERE expires <= ?').run(Date.now());
-  const duration = hosted ? 8 * 3600 : LIFETIME;
+  const duration = SESSION_LIFETIME;
   await db.prepare('INSERT INTO sessions VALUES (?, ?, ?)').run(digest(token), memberId, Date.now() + duration * 1000);
   return token;
 }

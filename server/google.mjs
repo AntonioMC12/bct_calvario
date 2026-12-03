@@ -18,7 +18,8 @@ export function configureGoogle(env = process.env) {
   if (env.FIREBASE_AUTH_EMULATOR_HOST) {
     throw new Error('El emulador de Firebase Auth no se admite en esta instancia.');
   }
-  const authDomain = projectId + '.firebaseapp.com';
+  const authDomain = env.CALVARIO_FIREBASE_AUTH_DOMAIN || projectId + '.firebaseapp.com';
+  if (!/^[a-z0-9](?:[a-z0-9.-]*[a-z0-9])?$/.test(authDomain)) throw new Error('Revisa el dominio de autenticación de Firebase.');
   const credential = env.CALVARIO_FIREBASE_ADMIN_JSON ? cert(JSON.parse(env.CALVARIO_FIREBASE_ADMIN_JSON)) : applicationDefault();
   const auth = getAuth(initializeApp({ projectId, credential },'calvario'));
   return { config:{ projectId, apiKey, appId, authDomain }, verifyToken:token => auth.verifyIdToken(token,true) };
