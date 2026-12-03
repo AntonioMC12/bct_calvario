@@ -34,17 +34,22 @@ export async function saveMaterial(db, actor, input, id) {
   const condition = choice(input.condition, ['usable','repair','unusable'], 'Estado');
   const notes = text(input.notes, 1200, 'Notas');
   return transaction(db, async () => {
-    if (id) await checkVersion(db,id,input);
+    const previous = id ? await checkVersion(db,id,input) : null;
+    const quantity = integer(input.quantity ?? previous?.quantity ?? 1,1,10000,'Unidades totales');
+    if (id) {
+      const { total } = await db.prepare('SELECT COUNT(*) AS total FROM material_loans WHERE item_id = ? AND returned_at IS NULL').get(id);
+      requireThat(quantity >= total,409,'El total no puede ser menor que las unidades prestadas.');
+    }
     requireThat(!await db.prepare('SELECT id FROM material_items WHERE code = ? AND id <> ?').get(code,id ?? ''),
       409, 'Ya existe material con ese código.');
     if (id) {
       await db.prepare(`
-        UPDATE material_items SET code = ?, name = ?, category = ?, condition = ?, notes = ?, version = version + 1 WHERE id = ?
-      `).run(code,name,category,condition,notes,id);
+        UPDATE material_items SET code = ?, name = ?, category = ?, condition = ?, notes = ?, quantity = ?, version = version + 1 WHERE id = ?
+      `).run(code,name,category,condition,notes,quantity,id);
     } else {
       id = randomUUID();
-      await db.prepare('INSERT INTO material_items(id,code,name,category,condition,notes) VALUES (?, ?, ?, ?, ?, ?)')
-        .run(id,code,name,category,condition,notes);
+      await db.prepare('INSERT INTO material_items(id,code,name,category,condition,notes,quantity) VALUES (?, ?, ?, ?, ?, ?, ?)')
+        .run(id,code,name,category,condition,notes,quantity);
     }
     await audit(db,actor.id,'material.save',id);
     return { id };
@@ -55,20 +60,23 @@ export async function changeMaterial(db, actor, id, action, input) {
   integer(input.version, 1, Number.MAX_SAFE_INTEGER, 'Versión');
   return transaction(db, async () => {
     const item = await checkVersion(db,id,input);
-    const loan = await db.prepare('SELECT id FROM material_loans WHERE item_id = ? AND returned_at IS NULL').get(id);
+    const loans = await db.prepare('SELECT id FROM material_loans WHERE item_id = ? AND returned_at IS NULL').all(id);
     const timestamp = new Date().toISOString();
     if (action === 'loan') {
       const memberId = text(input.memberId, 64, 'Miembro', true);
-      requireThat(!item.archived && item.condition === 'usable' && !loan, 409, 'El material no está disponible para préstamo.');
+      requireThat(!item.archived && item.condition === 'usable' && loans.length < item.quantity, 409, 'El material no está disponible para préstamo.');
       requireThat(await db.prepare("SELECT id FROM members WHERE id = ? AND status = 'active'").get(memberId),
         422, 'Selecciona un miembro activo.');
       await db.prepare('INSERT INTO material_loans(id,item_id,member_id,lent_at) VALUES (?, ?, ?, ?)')
         .run(randomUUID(),id,memberId,timestamp);
     } else if (action === 'return') {
-      requireThat(loan, 409, 'Este material no tiene un préstamo abierto.');
+      const loanId = text(input.loanId,64,'Préstamo');
+      requireThat(loanId || loans.length <= 1,422,'Selecciona el préstamo que se devuelve.');
+      const loan = loanId ? loans.find(loan => loan.id === loanId) : loans[0];
+      requireThat(loan, 409, 'Este material no tiene ese préstamo abierto.');
       await db.prepare('UPDATE material_loans SET returned_at = ? WHERE id = ?').run(timestamp,loan.id);
     } else {
-      requireThat(!loan, 409, 'Registra la devolución antes de archivar el material.');
+      requireThat(!loans.length, 409, 'Registra la devolución antes de archivar el material.');
       await db.prepare('UPDATE material_items SET archived = ? WHERE id = ?').run(action === 'archive' ? 1 : 0,id);
     }
     await db.prepare('UPDATE material_items SET version = version + 1 WHERE id = ?').run(id);
@@ -80,9 +88,11 @@ export async function changeMaterial(db, actor, id, action, input) {
 export async function personalMaterial(db, actor) {
   const [items, requests, loans] = await Promise.all([
     db.prepare(`
-      SELECT i.id, i.name, i.code, i.category FROM material_items i
+      SELECT i.id, i.name, i.code, i.category, i.quantity,
+        i.quantity - (SELECT COUNT(*) FROM material_loans l WHERE l.item_id = i.id AND l.returned_at IS NULL) AS available
+      FROM material_items i
       WHERE i.archived = 0 AND i.condition = 'usable'
-        AND NOT EXISTS (SELECT 1 FROM material_loans l WHERE l.item_id = i.id AND l.returned_at IS NULL)
+        AND (SELECT COUNT(*) FROM material_loans l WHERE l.item_id = i.id AND l.returned_at IS NULL) < i.quantity
       ORDER BY i.name, i.code
     `).all(),
     db.prepare(`
@@ -102,7 +112,7 @@ export async function personalMaterial(db, actor) {
 async function availableForRequest(db, itemId) {
   const item = await db.prepare(`
     SELECT id FROM material_items WHERE id = ? AND archived = 0 AND condition = 'usable'
-      AND NOT EXISTS (SELECT 1 FROM material_loans WHERE item_id = material_items.id AND returned_at IS NULL)
+      AND (SELECT COUNT(*) FROM material_loans WHERE item_id = material_items.id AND returned_at IS NULL) < material_items.quantity
   `).get(itemId);
   requireThat(item,409,'Este material ya no está disponible. Actualiza el catálogo.');
 }
@@ -133,7 +143,7 @@ export async function resolveMaterialRequest(db, actor, id, action) {
       const requested = await db.prepare('SELECT name,category FROM material_items WHERE id = ?').get(request.item_id);
       const unit = await db.prepare(`
         SELECT i.id FROM material_items i WHERE i.name = ? AND i.category = ? AND i.archived = 0 AND i.condition = 'usable'
-          AND NOT EXISTS (SELECT 1 FROM material_loans l WHERE l.item_id = i.id AND l.returned_at IS NULL)
+          AND (SELECT COUNT(*) FROM material_loans l WHERE l.item_id = i.id AND l.returned_at IS NULL) < i.quantity
         ORDER BY CASE WHEN i.id = ? THEN 0 ELSE 1 END, i.code LIMIT 1
       `).get(requested.name,requested.category,request.item_id);
       requireThat(unit,409,'Este material ya no está disponible. Actualiza el catálogo.');
@@ -146,7 +156,7 @@ export async function resolveMaterialRequest(db, actor, id, action) {
         WHERE item_id IN (SELECT id FROM material_items WHERE name = ? AND category = ?) AND status = 'pending' AND id <> ?
           AND NOT EXISTS (
             SELECT 1 FROM material_items i WHERE i.name = ? AND i.category = ? AND i.archived = 0 AND i.condition = 'usable'
-              AND NOT EXISTS (SELECT 1 FROM material_loans l WHERE l.item_id = i.id AND l.returned_at IS NULL)
+              AND (SELECT COUNT(*) FROM material_loans l WHERE l.item_id = i.id AND l.returned_at IS NULL) < i.quantity
           )
       `).run(timestamp,actor.id,requested.name,requested.category,id,requested.name,requested.category);
     }

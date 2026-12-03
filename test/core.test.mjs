@@ -596,6 +596,46 @@ test('los músicos solicitan material disponible y gestión aprueba préstamos s
   assert.equal((await musician(requests,'POST',{ itemId:'inexistente' })).status,409);
 });
 
+test('las existencias descuentan cada préstamo y no permiten superar la cantidad disponible', async () => {
+  const input = { name:'Bombardino por cantidad',code:'Q-01',category:'Viento',condition:'usable',quantity:2 };
+  for (const quantity of [0,-1,1.5,10001,'2']) assert.equal((await director('/material','POST',{ ...input,quantity })).status,422);
+  const created = await admin('/material','POST',input);
+  assert.equal(created.status,201);
+  const id = created.data.id;
+  const path = '/material/' + id;
+  const available = async () => (await musician('/my-material')).data.items.find(item => item.id === id)?.available ?? 0;
+  assert.equal(await available(),2);
+  assert.equal((await director(path + '/loan','POST',{ version:1,memberId:ids.musician })).status,200);
+  assert.equal(await available(),1);
+  const a = await musician('/material-requests','POST',{ itemId:id });
+  const b = await admin('/material-requests','POST',{ itemId:id });
+  assert.equal(a.status,201);
+  assert.equal(b.status,201);
+  const attempts = await Promise.all([
+    director('/material-requests/' + a.data.id + '/approve','POST',{}),
+    admin('/material-requests/' + b.data.id + '/approve','POST',{}),
+  ]);
+  assert.deepEqual(attempts.map(result => result.status).sort(),[200,409]);
+  assert.equal(await available(),0);
+  let data = (await director('/material')).data;
+  let item = data.items.find(item => item.id === id);
+  const open = data.loans.filter(loan => loan.item_id === id && !loan.returned_at);
+  assert.equal(open.length,2);
+  assert.equal((await director(path,'PUT',{ ...input,quantity:1,version:item.version })).status,409);
+  assert.equal((await director(path + '/loan','POST',{ version:item.version,memberId:ids.admin })).status,409);
+  assert.equal((await director(path + '/return','POST',{ version:item.version })).status,422);
+  assert.equal((await director(path + '/return','POST',{ version:item.version,loanId:'otra-ficha' })).status,409);
+  assert.equal((await admin(path + '/return','POST',{ version:item.version,loanId:open[0].id })).status,200);
+  assert.equal(await available(),1);
+  data = (await director('/material')).data;
+  item = data.items.find(item => item.id === id);
+  assert.equal(data.loans.filter(loan => loan.item_id === id && !loan.returned_at).length,1);
+  assert.equal((await director(path,'PUT',{ ...input,quantity:3,version:item.version })).status,200);
+  assert.equal(await available(),2);
+  assert.equal((await director(path,'PUT',{ name:input.name,code:input.code,category:input.category,condition:'usable',version:item.version + 1 })).status,200);
+  assert.equal((await director('/material')).data.items.find(item => item.id === id).quantity,3);
+});
+
 test('edición de obras, PDF privado, duplicados, validación por Dirección y baja', async () => {
   work = (await admin('/works','POST',{ title:'Obra',authors:'Autor; Otra autora',genre:'Marcha' })).data;
   const update = { title:'Obra revisada',authors:'Autor; Otra autora',genre:'Marcha' };

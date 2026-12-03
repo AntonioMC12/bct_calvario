@@ -1,5 +1,12 @@
 # Seguimiento del desarrollo
 
+## 2026-12-03 · Material por categorías
+
+- Se retira el código de formularios, fichas, solicitudes y préstamos visibles. Se conserva internamente por compatibilidad y se genera automáticamente para nuevas fichas.
+- El inventario se agrupa por categoría y mantiene la búsqueda y los filtros. La categoría se crea al guardar el material; el campo sugiere categorías ya utilizadas.
+- La ficha abre con los datos y la edición colapsados. Editar despliega el formulario y Cancelar vuelve a cerrarlo.
+- Verificación: npm run check y 33 pruebas correctas. En una demo aislada se recorrió Gestión → Material → Añadir material, se creó Bombardino en Viento sin código manual y se comprobó la ficha cerrada, Editar, Cancelar y la agrupación del inventario. Caché PWA v32. También pasaron las 29 pruebas PostgreSQL. Se aplicó la migración remota al esquema 7 conservando la ficha existente y se desplegó la API, con health ready. Se publica el cliente en Pages.
+
 El [estado y los pendientes de Calvario](estado-y-pendientes.md) recoge la cobertura actual y los requisitos añadidos el 26 de noviembre de 2026. Las entradas siguientes conservan el historial de cada entrega.
 
 ## 2026-11-27 · Partituras en filas compactas
