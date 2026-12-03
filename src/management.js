@@ -107,7 +107,7 @@ export async function management(content, ctx, mode, action) {
       (member.email ? '<p class="muted">' + esc(member.email) + '</p>' : '') +
       (isRequest ? '<p class="muted">Solicitud · ' + displayTime(member.created_at) + '</p>' +
         (member.requires_email_verification && !member.email_verified_at ? pill('Correo pendiente de confirmar','accent') :
-          member.email_verified_at ? pill('Correo confirmado','good') : '') :
+          member.email_verified_at ? pill('Correo confirmado','good') : pill('Revisión manual','waiting')) :
         pill(role[member.role]) + ' ' + pill(accessStatus[member.status]) +
         (member.email ? '' : ' ' + pill('Sin cuenta'))) + '</div></div>' +
       (isRequest ? '<form data-id="' + member.id + '" class="stack">' +

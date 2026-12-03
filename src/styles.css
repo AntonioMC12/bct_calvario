@@ -489,10 +489,9 @@ summary { cursor: pointer; min-height: 36px; font-weight: 650; }
   font-weight: 750; letter-spacing: .12em; text-transform: uppercase; }
 .access-wordmark { display: block; color: #fffbf3; font: 750 clamp(1.35rem,5.95vw,2rem)/1.17 var(--display); }
 .access-panel { position: relative; flex: 1; min-width: 0;
-  padding: 14px max(clamp(1rem,6vw,1.6rem),env(safe-area-inset-right,0px)) calc(28px + var(--safe-bottom))
+  padding: 28px max(clamp(1rem,6vw,1.6rem),env(safe-area-inset-right,0px)) calc(28px + var(--safe-bottom))
     max(clamp(1rem,6vw,1.6rem),env(safe-area-inset-left,0px));
   background: var(--surface); border-top: 1px solid #f2ece1cc; border-radius: 30px 30px 0 0; box-shadow: 0 -15px 35px -5px #0007; }
-.access-panel::before { content: ""; display: block; width: 40px; height: 4px; margin: 0 auto 14px; border-radius: 4px; background: #d6d3d1; }
 .access-content { width: 100%; max-width: 27rem; margin-inline: auto; }
 .access-panel h1 { font-size: clamp(1.6rem,5vw,1.95rem); font-weight: 800; letter-spacing: -.04em; }
 .access-panel .page-head { margin-bottom: 1rem; }
@@ -596,7 +595,6 @@ dialog .actions { justify-content: flex-end; }
   .access-wordmark { font-size: inherit; }
   .access-panel { display: grid; align-items: center; padding: clamp(2rem,4.5vw,4.5rem);
     border: 0; border-radius: 0; box-shadow: none; }
-  .access-panel::before { display: none; }
   .access-panel h1 { font-size: clamp(1.9rem,2.55vw,2.55rem); }
 }
 

@@ -18,7 +18,7 @@ const dialog = document.querySelector('#dialog');
 const status = document.querySelector('#feedback');
 const destinations = [['inicio','Inicio'], ['calendario','Calendario'], ['repertorio','Repertorio'], ['avisos','Avisos'], ['perfil','Perfil']];
 const state = { member:null, data:null, pending:{}, saved:new Set(), offline:false, cacheReady:false,
-  mailEnabled:!hosted, pilotUnavailable:hosted };
+  mailEnabled:!hosted, accessRequestsEnabled:!hosted, pilotUnavailable:hosted };
 let rendering = 0;
 let lastPage;
 let toastTimer;
@@ -117,8 +117,8 @@ async function restore() {
       await api('/logout', 'POST', {});
       clearLocalSignout();
     }
-    const { member, google, pushEnabled, mailEnabled, catalogValues } = await api('/session');
-    Object.assign(state,{ google,pushEnabled,mailEnabled,catalogValues,pilotUnavailable:false });
+    const { member, google, pushEnabled, mailEnabled, accessRequestsEnabled, catalogValues } = await api('/session');
+    Object.assign(state,{ google,pushEnabled,mailEnabled,accessRequestsEnabled:accessRequestsEnabled ?? mailEnabled,catalogValues,pilotUnavailable:false });
     state.offline = false;
     local = getLocal();
     if (!member) clearSession();
