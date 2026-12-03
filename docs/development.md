@@ -1,11 +1,5 @@
 # Seguimiento del desarrollo
 
-## 2026-12-03 · Selector de acceso en móvil
-
-- RF05–RF08 y CP01. En móvil, Iniciar sesión y Solicitar acceso se alternan con un selector de dos posiciones. Se puede tocar cada opción o deslizar sobre el selector. Se conservan las rutas existentes y Google se presenta en Iniciar sesión.
-- Se compactan la cabecera y los formularios para que quepan completos antes de abrir el teclado. El contenido puede crecer cuando el teclado, los errores o el tamaño del texto requieren más espacio. Caché PWA v36.
-- En navegador se verificó que ambas pantallas caben sin desplazamiento a 320 × 568, 375 × 667 y 390 × 844 con Google habilitado. Se envió una solicitud desde el selector en la demo. Pasaron check y 36 pruebas generales. Publicación del cliente en GitHub Pages.
-
 ## 2026-12-03 · Solicitudes con revisión manual y acceso sin tirador
 
 - RF05–RF08 y CP01. El usuario elige explícitamente revisión manual por Dirección sin confirmar el correo. El piloto habilita allowManualRequests: las altas con nombre, correo, contraseña, instrumento y voz quedan pendientes, sin acceso a los datos privados hasta aprobación. Si se configura envío de correo, las nuevas altas siguen exigiendo verificación. No se marcan correos como verificados por aprobar manualmente, ni se permite vincular fichas sin confirmar identidad.
