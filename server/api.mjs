@@ -58,7 +58,7 @@ async function dashboard(db, member) {
   return { member, events, notices, works, catalogValues:options, updatedAt: now() };
 }
 
-export function createApi(db, { sendMail, accountClock, google, push, publicSite, background } = {}) {
+export function createApi(db, { sendMail, accountClock, google, push, publicSite, background, allowManualRequests = false } = {}) {
   const dummyHash = hashPassword(randomUUID());
   const accountMail = sendMail && createAccountMail(db,sendMail,{ now:accountClock,background });
   const attempts = new Map();
@@ -84,7 +84,7 @@ export function createApi(db, { sendMail, accountClock, google, push, publicSite
 
     if (method === 'GET' && pathname === '/api/session') {
       return json(response, 200, { member: publicAccount(member), google: google?.config ?? null,
-        pushEnabled: Boolean(push), mailEnabled:Boolean(accountMail), catalogValues:await catalogValues(db) });
+        pushEnabled: Boolean(push), mailEnabled:Boolean(accountMail), accessRequestsEnabled:Boolean(accountMail) || allowManualRequests, catalogValues:await catalogValues(db) });
     }
 
     if (method === 'POST' && pathname === '/api/logout') {
@@ -134,7 +134,7 @@ export function createApi(db, { sendMail, accountClock, google, push, publicSite
       let id;
       let verifiedHash;
       if (signup) {
-        requireThat(accountMail,503,'El alta por correo aún no está configurada para este piloto.');
+        requireThat(accountMail || allowManualRequests,503,'El alta por correo aún no está configurada para este piloto.');
         const name = text(input.name, 120, 'Nombre y apellidos', true);
         const instrument = text(input.instrument, 80, 'Instrumento', true);
         const voice = text(input.voice, 80, 'Voz');
@@ -143,10 +143,10 @@ export function createApi(db, { sendMail, accountClock, google, push, publicSite
         id = randomUUID();
         const inserted = await db.prepare(`
           INSERT INTO members(id, email, password, name, instrument, voice, created_at, requires_email_verification)
-          VALUES (?, ?, ?, ?, ?, ?, ?, 1) ON CONFLICT(email) DO NOTHING
-        `).run(id, address, hash, name, instrument, voice, now());
+          VALUES (?, ?, ?, ?, ?, ?, ?, ?) ON CONFLICT(email) DO NOTHING
+        `).run(id, address, hash, name, instrument, voice, now(),accountMail ? 1 : 0);
         requireThat(inserted.changes, 409, 'Ya existe una cuenta con este correo. Prueba a iniciar sesión.');
-        await accountMail.issue({ id, email: address }, 'verify', publicSite ?? expectedOrigin);
+        if (accountMail) await accountMail.issue({ id, email: address }, 'verify', publicSite ?? expectedOrigin);
       } else {
         const match = await db.prepare('SELECT id, password FROM members WHERE email = ? AND password_enabled = 1').get(address);
         const valid = await checkPassword(secret, match?.password ?? await dummyHash);

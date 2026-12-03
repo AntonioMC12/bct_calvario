@@ -27,9 +27,9 @@ function configuredOrigin(value) {
   throw new Error('CALVARIO_PUBLIC_ORIGIN debe contener solo el origen HTTPS de Calvario.');
 }
 
-export function createAppServer(database, { sendMail = createMail(), accountClock, publicOrigin, google, push } = {}) {
+export function createAppServer(database, { sendMail = createMail(), accountClock, publicOrigin, google, push, allowManualRequests = false } = {}) {
   const db = applicationStore(database);
-  const api = createApi(db, { sendMail, accountClock, google, push });
+  const api = createApi(db, { sendMail, accountClock, google, push, allowManualRequests });
   const external = configuredOrigin(publicOrigin);
   const authDomain = google?.config.authDomain;
   const googleSources = authDomain

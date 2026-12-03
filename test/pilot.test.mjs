@@ -83,6 +83,35 @@ test('Pages solo publica recursos estáticos y la API Edge conserva la autorizac
     assert.match(mailbox[0].text,/https:\/\/antoniomc12\.github\.io\/bct_calvario\/#\/restablecer\//);
     assert.equal((await request('/api/logout','POST',{},sessionToken)).status,200);
     assert.equal((await request('/api/dashboard','GET',null,sessionToken)).status,401);
+
+    const manualHandler = createEdgeHandler(db,{ site,allowManualRequests:true });
+    const manual = (path,method = 'GET',body,token) => manualHandler(new Request(edge + '/api' + path,{
+      method,headers:{ Origin:origin,'Content-Type':'application/json',...(token ? { 'X-Calvario-Session':token } : {}) },
+      ...(body ? { body:JSON.stringify(body) } : {}),
+    }));
+    const availability = await (await manual('/session')).json();
+    assert.equal(availability.mailEnabled,false);
+    assert.equal(availability.accessRequestsEnabled,true);
+    const input={ email:'nuevo@example.invalid',password,name:'Nuevo músico',instrument:'Corneta',voice:'' };
+    assert.equal((await manual('/request-access','POST',{ ...input,password:'corta' })).status,422);
+    const signup = await manual('/request-access','POST',input);
+    assert.equal(signup.status,201);
+    const pendingToken=(await signup.json()).sessionToken;
+    const pending=(await (await manual('/session','GET',null,pendingToken)).json()).member;
+    assert.equal(pending.status,'pending');
+    assert.equal(pending.needsEmailVerification,false);
+    assert.equal((await manual('/dashboard','GET',null,pendingToken)).status,403);
+    assert.equal((await manual('/request-access','POST',input)).status,409);
+    assert.equal((await manual('/requests/' + pending.id,'PUT',{ status:'active' },pendingToken)).status,403);
+    await db.prepare("UPDATE members SET role = 'director' WHERE id = 'test'").run();
+    const managerToken=(await (await manual('/login','POST',{ email:'test@example.invalid',password })).json()).sessionToken;
+    assert.equal((await manual('/requests/' + pending.id,'PUT',{ status:'active' },managerToken)).status,200);
+    assert.equal((await manual('/dashboard','GET',null,pendingToken)).status,200);
+    assert.equal((await db.prepare('SELECT email_verified_at FROM members WHERE id = ?').get(pending.id)).email_verified_at,null);
+    const disabled = createEdgeHandler(db,{ site });
+    assert.equal((await disabled(new Request(edge + '/api/request-access',{
+      method:'POST',headers:{ Origin:origin,'Content-Type':'application/json' },body:JSON.stringify({ ...input,email:'otro@example.invalid' }),
+    }))).status,503);
   } finally {
     await close();
     await rm(directory,{ recursive:true,force:true });

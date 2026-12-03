@@ -1,5 +1,13 @@
 # Seguimiento del desarrollo
 
+## 2026-12-03 · Solicitudes con revisión manual y acceso sin tirador
+
+- RF05–RF08 y CP01. El usuario elige explícitamente revisión manual por Dirección sin confirmar el correo. El piloto habilita allowManualRequests: las altas con nombre, correo, contraseña, instrumento y voz quedan pendientes, sin acceso a los datos privados hasta aprobación. Si se configura envío de correo, las nuevas altas siguen exigiendo verificación. No se marcan correos como verificados por aprobar manualmente, ni se permite vincular fichas sin confirmar identidad.
+- La API distingue accessRequestsEnabled de mailEnabled. La pantalla muestra Solicitar acceso aunque no haya envío de correo; recuperación sigue dependiendo de correo configurado. Gestión muestra Revisión manual en solicitudes sin correo confirmado.
+- Se elimina el pseudoelemento de la barra decorativa del panel de acceso y se ajusta el margen superior. Caché PWA v35. No cambia el esquema.
+- Verificación: check, 36 pruebas generales y 30 PostgreSQL. El ensayo Edge cubre alta sin correo configurado, contraseña corta, duplicados, bloqueo de datos antes de aprobación, imposibilidad de autoaprobar, aprobación por Dirección y posterior acceso sin marcar el correo como verificado. El modo manual permanece desactivado salvo configuración explícita del servidor.
+- Navegador en demo aislada: Solicitar acceso → formulario → Solicitud pendiente → revisión y aprobación por Dirección. Revisado a 390 px: sin tirador y formulario accesible. API desplegada: accessRequestsEnabled true con mailEnabled false. Se inicia la publicación en Pages.
+
 ## 2026-12-03 · Sesión persistente y acceso Google
 
 - RF05–RF08 y CP01. Por petición del usuario, las nuevas sesiones caducan a los 365 días tanto en el piloto como en local. Se mantienen la revocación por cierre, cambio de contraseña y baja. Las sesiones existentes conservan su caducidad; se aplica el año al volver a entrar.

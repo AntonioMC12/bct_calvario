@@ -31,7 +31,7 @@ const mail = env.CALVARIO_RESEND_API_KEY && env.CALVARIO_MAIL_FROM ? async messa
 } : undefined;
 const handler = createEdgeHandler(db,{
   site:env.CALVARIO_SITE_URL || defaultSite,
-  google,push,sendMail:mail,
+  google,push,sendMail:mail,allowManualRequests:true,
   background:action => EdgeRuntime.waitUntil(action()),
 });
 function isJobAuthorized(request) {

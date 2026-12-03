@@ -52,7 +52,7 @@ function accessForm(requesting, offline, mailEnabled, values) {
     icon('eye') + '</button>';
   const recovery = !requesting && mailEnabled ? link('¿Olvidaste tu clave?','#/recuperar') : '';
   return (requesting ? back('Acceso','#/inicio') + header('Únete a la banda',
-    'Dirección revisará tu solicitud después de que confirmes el correo.','','Portal de componentes') :
+    mailEnabled ? 'Dirección revisará tu solicitud después de que confirmes el correo.' : 'Dirección revisará tu solicitud antes de darte acceso. No necesitas confirmar el correo.','','Portal de componentes') :
     '<header class="page-head cinematic-heading"><div class="cinematic-meta"><p class="eyebrow">Portal de componentes</p>' +
     '<span class="cinematic-badge">Área privada</span></div><h1 tabindex="-1">Inicia sesión</h1>' +
     '<p class="muted">Introduce las credenciales oficiales de tu cuenta.</p></header>') +
@@ -67,10 +67,10 @@ function accessForm(requesting, offline, mailEnabled, values) {
     (requesting ? 'Enviar solicitud' : 'Entrar') + '</button></form>';
 }
 
-function accessFooter(mailEnabled) {
-  return '<footer class="access-help">' + icon('shield') +
+function accessFooter(accessRequestsEnabled) {
+  return (accessRequestsEnabled ? '<a class="button secondary" href="#/solicitud">Solicitar acceso</a>' : '') + '<footer class="access-help">' + icon('shield') +
     '<p>Portal de acceso exclusivo para componentes, aspirantes y dirección. ' +
-    (mailEnabled ? '<a href="#/solicitud">Solicitar alta a Secretaría</a>.' : 'Solicita el alta a Dirección.') + '</p></footer>';
+    (accessRequestsEnabled ? '¿No tienes cuenta? Envía tu solicitud con el botón «Solicitar acceso».' : 'Solicita el alta a Dirección.') + '</p></footer>';
 }
 
 function rememberEmail(email) {
@@ -104,7 +104,7 @@ function mailForm(route) {
 }
 
 export function access(shell, ctx, route, id) {
-  const requesting = route === 'solicitud' && ctx.state.mailEnabled;
+  const requesting = route === 'solicitud' && ctx.state.accessRequestsEnabled;
   const member = ctx.state.member;
   if (!member && ctx.state.pilotUnavailable) {
     showAccess(shell,header('Piloto de Calvario') +
@@ -139,7 +139,7 @@ export function access(shell, ctx, route, id) {
     button('Usar otra cuenta de Google','quiet','type="submit" data-choose-account="true" disabled') + '</form>';
   showAccess(shell,member && member.status !== 'active' ? accountStatus(member) :
     accessForm(requesting,ctx.state.offline,ctx.state.mailEnabled,ctx.state.catalogValues) +
-    (!requesting || google ? federated : '') + (requesting ? '' : accessFooter(ctx.state.mailEnabled)));
+    (!requesting || google ? federated : '') + (requesting ? '' : accessFooter(ctx.state.accessRequestsEnabled)));
   const googleForm = shell.querySelector('#google-form');
   if (google && googleForm) bindGoogle(googleForm,google,async idToken => {
     try {
