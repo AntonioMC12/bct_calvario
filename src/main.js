@@ -413,8 +413,8 @@ function profile(content, mode) {
       document.documentElement.dataset.themePreference ?? 'system') + '</select></div>' +
     (state.pushEnabled ? row('Notificaciones','Avisos en este dispositivo','#/perfil/notificaciones','avisos') : '') +
     (state.google ? row('Acceso con Google',member.google_linked ? 'Cuenta vinculada' : 'Vincular cuenta','#/perfil/google','perfil') : '') +
-    '<div class="row actions">' + button('Actualizar datos','quiet','id="retry"') +
-    '<button class="button quiet signout" id="signout">' + icon('exit') + 'Cerrar sesión / cambiar de cuenta</button></div></div></section>' +
+    '<div class="row actions account-actions">' + button('Actualizar datos','quiet','id="retry"') +
+    '<button class="button quiet signout" id="signout">' + icon('exit') + 'Cerrar sesión</button></div></div></section>' +
     (!state.offline && canManage(member.role) ? '<section>' + sectionTitle('Herramientas de gestión','', 'gestion') + managementTools() + '</section>' : '') +
     '</div></div>';
   content.querySelector('#retry').addEventListener('click', bootstrap);
