@@ -692,3 +692,54 @@ test('Dirección concede su rol a músicos con cuenta y bloquea escaladas no aut
   await db.prepare('UPDATE members SET email = ? WHERE id = ?').run('segunda-cuenta@test.invalid',roster.data.id);
   assert.equal((await promoted('/management/members/' + roster.data.id + '/grant-director','POST',{})).status,200);
 });
+
+
+test('Dirección elimina cuentas y credenciales; músicos y autoeliminación bloqueados', async () => {
+  const id = randomUUID();
+  const email = 'eliminar@test.invalid';
+  await db.prepare("INSERT INTO members(id,email,password,name,instrument,voice,role,status,created_at) VALUES (?, ?, ?, 'Borrado', '', '', 'director', 'active', ?)")
+    .run(id,email,await hashPassword(secret),new Date().toISOString());
+  const target = client();
+  assert.equal((await target('/login','POST',{ email,password:secret })).status,200);
+  const path = '/management/members/' + id;
+  assert.equal((await musician(path,'DELETE',{})).status,403);
+  assert.equal((await target(path,'DELETE',{})).status,409);
+  assert.ok(await db.prepare('SELECT id FROM members WHERE id = ?').get(id));
+  await db.prepare("INSERT INTO account_tokens(digest,member_id,purpose,created,expires) VALUES (?, ?, 'reset', ?, ?)")
+    .run(randomUUID(),id,Date.now(),Date.now()+60000);
+  await db.prepare('INSERT INTO google_identities(google_subject,firebase_uid,member_id) VALUES (?, ?, ?)').run(randomUUID(),randomUUID(),id);
+  assert.equal((await director(path,'DELETE',{})).status,200);
+  assert.equal(await db.prepare('SELECT id FROM members WHERE id = ?').get(id),undefined);
+  for (const table of ['sessions','account_tokens','google_identities']) {
+    assert.equal((await db.prepare('SELECT count(*) AS total FROM ' + table + ' WHERE member_id = ?').get(id)).total,0);
+  }
+  assert.equal((await target('/dashboard')).status,401);
+  assert.equal((await client()('/login','POST',{ email,password:secret })).status,401);
+  assert.equal((await director(path,'DELETE',{})).status,404);
+});
+
+
+test('el borrado respeta préstamos pendientes y limpia historial, avisos y formaciones', async () => {
+  const id = randomUUID(), item = randomUUID(), loan = randomUUID();
+  await db.prepare("INSERT INTO members(id,email,password,name,instrument,voice,role,status,created_at,password_enabled) VALUES (?,NULL,'','Ficha de prueba','','','musician','inactive',?,0)").run(id,new Date().toISOString());
+  await db.prepare("INSERT INTO material_items(id,code,name,category,condition,notes) VALUES (?,?,'Prueba','Prueba','usable','')").run(item,item);
+  await db.prepare('INSERT INTO material_loans(id,item_id,member_id,lent_at) VALUES (?, ?, ?, ?)').run(loan,item,id,new Date().toISOString());
+  const path = '/management/members/' + id;
+  assert.equal((await director(path,'DELETE',{})).status,409);
+  assert.ok(await db.prepare('SELECT id FROM members WHERE id = ?').get(id));
+  await db.prepare('UPDATE material_loans SET returned_at = ? WHERE id = ?').run(new Date().toISOString(),loan);
+  const saved = await director('/events','POST',{ ...previous,title:'Limpieza de ficha' });
+  const eventId = saved.data.id;
+  await db.prepare("INSERT INTO presence(event_id,member_id,value,updated_by,updated_at) VALUES (?,?,'present',?,?)").run(eventId,id,ids.director,new Date().toISOString());
+  await db.prepare("INSERT INTO presence(event_id,member_id,value,updated_by,updated_at) VALUES (?,?,'present',?,?)").run(eventId,ids.musician,id,new Date().toISOString());
+  await db.prepare('INSERT INTO formations(event_id,columns,positions,version) VALUES (?,1,?,1)').run(eventId,JSON.stringify([id]));
+  const notice = randomUUID();
+  await db.prepare("INSERT INTO notices(id,title,message,created_at,author_id) VALUES (?,'Prueba','Prueba',?,?)").run(notice,new Date().toISOString(),id);
+  await db.prepare('INSERT INTO inbox(notice_id,member_id) VALUES (?,?)').run(notice,id);
+  assert.equal((await director(path,'DELETE',{})).status,200);
+  assert.equal((await db.prepare('SELECT count(*) AS total FROM presence WHERE member_id = ?').get(id)).total,0);
+  assert.equal((await db.prepare('SELECT updated_by FROM presence WHERE event_id = ? AND member_id = ?').get(eventId,ids.musician)).updated_by,ids.director);
+  assert.equal((await db.prepare('SELECT author_id FROM notices WHERE id = ?').get(notice)).author_id,null);
+  assert.deepEqual(JSON.parse((await db.prepare('SELECT positions FROM formations WHERE event_id = ?').get(eventId)).positions),[null]);
+  assert.equal((await db.prepare('SELECT count(*) AS total FROM material_loans WHERE member_id = ?').get(id)).total,0);
+});

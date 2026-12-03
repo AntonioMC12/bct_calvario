@@ -1,5 +1,13 @@
 # Seguimiento del desarrollo
 
+## 2026-12-03 · Eliminación definitiva de usuarios
+
+- RF05–RF08 y CP01. Dirección puede eliminar otras cuentas desde Directorio y Solicitudes, incluidas pendientes, rechazadas, inactivas y otros directores. Confirmación explícita; autoeliminación bloqueada. Se mantiene la baja reversible que conserva historial.
+- Se borra físicamente la fila de membresía y su hash de contraseña, sesiones, enlaces, identidades Google, suscripciones push y datos personales asociados. Los puestos de formación quedan vacíos y su versión aumenta. Los avisos de banda se conservan sin autor. El gestor que elimina asume la custodia de correcciones previas sobre otros miembros; el borrado se registra en auditoría solo con identificador. No requiere migración. Caché PWA v40.
+- Se exige devolver el material antes de borrar, para conservar el inventario real. Las copias históricas externas a la base activa siguen su propia retención. La identidad externa de Firebase no permite acceso sin una membresía aprobada; se elimina la vinculación local, no la cuenta externa de Google.
+- Cuenta solicitada eliminada del piloto y comprobada su ausencia y la de sus credenciales asociadas, sin guardar datos personales en Git. API desplegada y control publicado en gh-pages.
+- Verificación: check, 38 pruebas generales y 32 de PostgreSQL aislado. API remota con salud ready; recurso publicado con el nuevo control. Navegador desde inicio de sesión → Gestión → Directorio → confirmación de borrado y cancelación. Las pruebas HTTP verifican borrado real, sesiones revocadas, rechazo de login, permisos, autoeliminación, material pendiente y limpieza de relaciones.
+
 ## 2026-12-03 · Botón de acceso con Google
 
 - Se retira «Otra cuenta» y «Continuar con Google» ocupa todo el ancho en ambos formularios. Caché PWA v39.

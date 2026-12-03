@@ -4,6 +4,35 @@ import { audit } from './events.mjs';
 import { choice, requireThat, text } from './http.mjs';
 import { transaction } from './store.mjs';
 
+// RF05–RF08: revocación y borrado físico atómicos.
+export async function deleteMember(db, actor, id) {
+  return transaction(db, async () => {
+    requireThat(await db.prepare("SELECT id FROM members WHERE id = ? AND role = 'director' AND status = 'active'").get(actor.id),403,'Solo Dirección puede eliminar usuarios.');
+    requireThat(id !== actor.id,409,'No puedes eliminar tu propia cuenta.');
+    requireThat(await db.prepare('SELECT id FROM members WHERE id = ?').get(id),404,'No se encuentra el usuario.');
+    requireThat(!await db.prepare('SELECT id FROM material_loans WHERE member_id = ? AND returned_at IS NULL').get(id),409,'Registra la devolución del material prestado antes de eliminar el usuario.');
+    for (const table of ['sessions','account_tokens','google_identities','push_subscriptions','intentions','presence','inbox','material_requests','material_loans']) {
+      await db.prepare('DELETE FROM ' + table + ' WHERE member_id = ?').run(id);
+    }
+    // El gestor asume la custodia de las correcciones conservadas de otros miembros.
+    for (const table of ['intentions','presence']) {
+      await db.prepare('UPDATE ' + table + ' SET updated_by = ? WHERE updated_by = ?').run(actor.id,id);
+    }
+    await db.prepare('UPDATE members SET reviewed_by = NULL WHERE reviewed_by = ?').run(id);
+    await db.prepare('UPDATE material_requests SET reviewed_by = NULL WHERE reviewed_by = ?').run(id);
+    await db.prepare('UPDATE notices SET author_id = NULL WHERE author_id = ?').run(id);
+    await db.prepare('DELETE FROM audit WHERE actor_id = ? OR target = ?').run(id,id);
+    for (const formation of await db.prepare('SELECT event_id,positions FROM formations').all()) {
+      const positions = JSON.parse(formation.positions);
+      if (positions.includes(id)) await db.prepare('UPDATE formations SET positions = ?, version = version + 1 WHERE event_id = ?')
+        .run(JSON.stringify(positions.map(value => value === id ? null : value)),formation.event_id);
+    }
+    await db.prepare('DELETE FROM members WHERE id = ?').run(id);
+    await audit(db,actor.id,'member.delete',id);
+    return { id,deleted:true };
+  });
+}
+
 export async function reviewMember(db, actor, id, input) {
   const status = choice(input.status, ['active','rejected'], 'Resolución');
   const targetId = text(input.memberId, 64, 'Ficha existente');

@@ -4,7 +4,7 @@ import { checkPassword, endSession, expiredCookie, getMember, hashPassword, sess
 import { attendanceReport, calendarFile, cancelEvent, eventById, eventDetail, eventList, notify, saveEvent, saveIntention, savePresence, sendDueReminders } from './events.mjs';
 import { canManage, managementRoles } from '../src/roles.js';
 import { catalog, saveWork, servePdf, approveScore, discardScore, exportScores, uploadPdf } from './music.mjs';
-import { grantDirector, deactivateMember, reviewMember, saveMember } from './members.mjs';
+import { deleteMember, grantDirector, deactivateMember, reviewMember, saveMember } from './members.mjs';
 import { changeMaterial, materialDirectory, saveMaterial, personalMaterial, requestMaterial, resolveMaterialRequest } from './material.mjs';
 import { validateMusicalSelection, catalogValues, removeCatalogValue, saveCatalogValue } from './catalog-values.mjs';
 import { formation, saveFormation, saveTemplate } from './formations.mjs';
@@ -221,6 +221,10 @@ export function createApi(db, { sendMail, accountClock, google, push, publicSite
     const memberRoute = pathname.match(/^\/api\/management\/members\/([\w-]+)(\/deactivate)?$/);
     if (memberRoute) {
       const [, id, deactivate] = memberRoute;
+      if (method === 'DELETE' && !deactivate) {
+        await inputFor(managementRoles);
+        return json(response,200,await deleteMember(db,member,id));
+      }
       if (method === 'PUT' && !deactivate) {
         return json(response, 200, await saveMember(db, member, await inputFor(managementRoles), id));
       }

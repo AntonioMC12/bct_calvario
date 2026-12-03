@@ -95,7 +95,7 @@ export async function management(content, ctx, mode, action) {
     content.innerHTML = back('Directorio',membersRoute) + empty('No se encuentra un músico activo.');
     return;
   }
-  const listed = isRequest ? members.filter(member => member.status === 'pending') : members.filter(member => member.status === 'active' || member.status === 'inactive');
+  const listed = isRequest ? members.filter(member => member.status === 'pending') : members.filter(member => member.status !== 'pending');
   const roster = Object.fromEntries(members.filter(member => editableMember(member) && !member.email).map(member =>
     [member.id,[member.name,member.instrument,member.voice].filter(Boolean).join(' · ')]));
   const add = isRequest ? '' : '<a class="button primary" href="' + membersRoute + '/nuevo">' + icon('plus') + 'Añadir miembro</a>';
@@ -117,6 +117,7 @@ export async function management(content, ctx, mode, action) {
         button('Aprobar','primary','data-choice="active"' +
           (member.requires_email_verification && !member.email_verified_at ? ' disabled' : '')) +
         '</div>' + errorRegion + '</form>' : editableMember(member) ? actionLink('Editar ficha',membersRoute + '/' + member.id) : '') +
+      (member.id !== ctx.state.member.id ? '<form data-delete="' + esc(member.id) + '" class="stack">' + errorRegion + button('Eliminar usuario','secondary') + '</form>' : '') +
       '</article>').join('') + '</div>' :
     empty(isRequest ? 'No hay solicitudes pendientes.' : 'No hay componentes en el directorio.'));
   const search = content.querySelector('[name="query"]');
@@ -127,7 +128,18 @@ export async function management(content, ctx, mode, action) {
       card.hidden = !normalize([person.name,person.email,person.instrument,person.voice].join(' ')).includes(query);
     });
   };
-  for (const form of content.querySelectorAll('form')) {
+  for (const form of content.querySelectorAll('form[data-delete]')) {
+    bindForm(form,async () => {
+      const person = listed.find(item => item.id === form.dataset.delete);
+      if (!await ctx.confirmAction('¿Eliminar usuario definitivamente?',
+        person.name + (person.email ? ' · ' + person.email : '') + '. Se borrarán su cuenta, contraseña, sesiones, asistencia y registros personales. Esta acción no se puede deshacer.', 'Eliminar usuario')) return;
+      await ctx.api('/management/members/' + person.id,'DELETE',{});
+      await ctx.refresh();
+      ctx.toast('Usuario y credenciales eliminados');
+      await management(content,ctx,mode);
+    });
+  }
+  for (const form of content.querySelectorAll('form[data-id]')) {
     form.addEventListener('submit', event => {
       form.dataset.choice = event.submitter?.dataset.choice;
     });
