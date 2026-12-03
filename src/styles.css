@@ -545,6 +545,88 @@ summary { cursor: pointer; min-height: 36px; font-weight: 650; }
 .access .google-button img { width: 16px; height: 16px; }
 .button.google-button { justify-content: center; gap: .7rem; color: #1f1f1f; background: #fff; border-color: #747775; font-size: .875rem; }
 .google-button img { width: 18px; height: 18px; object-fit: contain; }
+.access-entry .cinematic-meta { margin-bottom: .65rem; }
+.access-entry .access-title { display: block; color: #fffbf3; font: 800 1.65em / 1.05 var(--display); }
+.access-entry .access-wordmark { margin-top: .18rem; font-size: .73em; }
+.access-entry .access-name { font-size: clamp(1.12rem,5.2vw,2rem); }
+.access-switcher {
+  position: relative; isolation: isolate; display: grid; grid-template-columns: repeat(2,minmax(0,1fr));
+  padding: 3px; margin-bottom: .7rem; border: 1px solid var(--line); border-radius: 12px; background: var(--inset);
+}
+.access-switcher::before {
+  content: ""; position: absolute; z-index: -1; inset: 3px auto 3px 3px;
+  width: calc(50% - 3px); border-radius: 8px; background: #fff; box-shadow: 0 1px 3px #24170d16;
+}
+.access-switcher:has(a:last-child[aria-current])::before { transform: translateX(100%); }
+.access-switcher a {
+  display: grid; place-items: center; min-height: 44px; padding: 3px; border-radius: 8px;
+  text-align: center; text-decoration: none; font-size: .82rem; font-weight: 600; color: var(--stone);
+}
+.access-switcher a[aria-current] { color: var(--ink); font-weight: 800; }
+.access-entry .google-access { display: grid; grid-template-columns: minmax(0,1fr) auto; gap: .45rem; }
+.access-entry .google-access .form-error { grid-column: 1 / -1; }
+.access-entry .google-access .quiet { background: transparent; padding-inline: .5rem; font-size: .73rem; }
+.access-entry .access-help { margin-top: .7rem; padding-top: .55rem; }
+.access-parts { gap: .55rem; }
+.access-parts label { min-width: 0; align-content: end; }
+.access-parts label:has(+ [hidden]) { grid-column: 1 / -1; }
+@media (max-width: 839px) {
+  :root:has(.access-entry) { overscroll-behavior-y: none; }
+  .access-entry {
+    height: 100dvh; min-height: 0; overflow: hidden;
+  }
+  .access-entry .access-brand {
+    flex: 1 1 0; min-height: calc(4.5rem + env(safe-area-inset-top,0px));
+    justify-content: center; padding: calc(env(safe-area-inset-top,0px) + 10px) 12px 12px;
+  }
+  .access-entry .access-brand::before { background-position: center 30%; }
+  .access-entry .access-emblem { width: clamp(40px,7dvh,64px); margin-bottom: .45rem; }
+  .access-entry .access-panel {
+    flex: 0 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain;
+    padding-block: 13px max(12px,env(safe-area-inset-bottom,0px)); border-radius: 25px 25px 0 0;
+  }
+  .access-entry .access-panel .page-head { margin-bottom: .5rem; }
+  .access-entry .cinematic-heading h1 { font-size: 1.4rem; }
+  .access-entry .cinematic-heading .muted { font-size: .8rem; margin-top: .2rem; }
+  .access-entry .cinematic-form { gap: .45rem; }
+  .access-entry .auth-field, .access-parts label { gap: 3px; }
+  .access-entry .auth-remember { min-height: 23px; }
+  .access-entry .auth-label small { font-size: .73rem; }
+  .access-entry .auth-divider { margin-block: .55rem; }
+  .access-entry .auth-input input, .access-entry .access-parts :is(input,select) {
+    min-height: 44px; padding-block: .3rem;
+  }
+  .access-entry .access-parts { grid-template-columns: repeat(2,minmax(0,1fr)); }
+  .access-entry .access-parts label:only-of-type { grid-column: 1 / -1; }
+  .access-entry .access-parts select { width: 100%; }
+  .access-entry .access-parts label { font-size: .82rem; }
+}
+@media (max-width: 839px) and (max-height: 690px) {
+  .access-entry .access-brand {
+    flex-direction: row; gap: .6rem; text-align: left;
+    min-height: calc(3.2rem + env(safe-area-inset-top,0px));
+  }
+  .access-entry .access-name { font-size: 1rem; text-align: left; }
+  .access-entry .access-emblem { width: 35px; margin-bottom: 0; }
+  .access-entry .access-kicker { font-size: .54rem; margin-bottom: .1rem; }
+  .access-entry .access-panel { padding-top: 8px; }
+  .access-entry :is(.cinematic-meta,.access-help-private) { display: none; }
+  .access-entry .access-switcher { margin-bottom: .45rem; }
+  .access-entry .auth-divider { margin-block: .35rem; }
+}
+@media (max-width: 839px) and (max-height: 590px) {
+  .access-entry .access-brand { padding-block: env(safe-area-inset-top,0px) 4px; }
+  .access-entry .access-wordmark { font-size: .66rem; }
+  .access-entry .cinematic-form { gap: .28rem; }
+  .access-entry .cinematic-heading .muted { font-size: .72rem; }
+  .access-entry .auth-divider { display: none; }
+  .access-entry .google-access { margin-top: .55rem; }
+  .access-entry .button.google-button { padding-inline: .4rem; gap: .4rem; font-size: .79rem; }
+  .access-entry .google-access .quiet { padding-inline: .3rem; }
+  .access-entry .access-panel { padding-bottom: max(8px,env(safe-area-inset-bottom,0px)); }
+  .access-entry .auth-label .text-link { min-height: 18px; }
+}
+
 .loading { padding: 2rem; text-align: center; color: var(--stone); }
 dialog { width: min(calc(100vw - 2rem), 480px); max-height: 80vh; border: 1px solid var(--line); border-radius: 18px; background: var(--surface);
   color: var(--ink); padding: 1.5rem; box-shadow: 0 24px 80px #24110f35; }
@@ -586,6 +668,7 @@ dialog .actions { justify-content: flex-end; }
   .access { display: grid; grid-template-columns: minmax(0,1.08fr) minmax(0,1fr); }
   .access-brand { justify-content: end; align-items: flex-start; text-align: left;
     padding: clamp(2rem,5vw,5.5rem); }
+  .access-entry .access-name { font-size: clamp(2.25rem,4vw,4.1rem); }
   .access-brand::before, .access-brand::after { inset: 0; }
   .access-brand::before { background-position: center 46%; }
   .access-brand::after { background: linear-gradient(180deg,transparent 35%,#0b090a26 56%,#0b090aef 100%); }
