@@ -1,5 +1,10 @@
 # Seguimiento del desarrollo
 
+## 2026-12-03 · Acciones de cuenta en una fila
+
+- RF05–RF08 y CP01. Actualizar datos y Cerrar sesión se distribuyen en dos columnas iguales, con controles de al menos 44 px. Se acorta la etiqueta de salida manteniendo el mismo comportamiento. Caché PWA v42.
+- Verificación: check y 38 pruebas generales; botones en la misma fila a 320 y 390 px en navegador. Publicación de interfaz en gh-pages.
+
 ## 2026-12-03 · Directorio compacto
 
 - RF05–RF08 y CP01. Tarjetas con avatar y tipografía compactos, sin huecos para instrumentos vacíos; estado activo con indicador y cuenta propia identificada. Menú contextual ⋯ uniforme para editar y eliminar, manteniendo confirmación y permisos existentes. Controles de 44 px y navegación por teclado con cierre mediante Escape.
