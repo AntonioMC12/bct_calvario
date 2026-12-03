@@ -1,5 +1,11 @@
 # Seguimiento del desarrollo
 
+## 2026-12-03 · Directorio compacto
+
+- RF05–RF08 y CP01. Tarjetas con avatar y tipografía compactos, sin huecos para instrumentos vacíos; estado activo con indicador y cuenta propia identificada. Menú contextual ⋯ uniforme para editar y eliminar, manteniendo confirmación y permisos existentes. Controles de 44 px y navegación por teclado con cierre mediante Escape.
+- Búsqueda con icono, etiqueta accesible y contador de resultados; tarjetas en dos columnas en escritorio ancho. Ajuste del encabezado móvil. Caché PWA v41.
+- Publicado en gh-pages. Verificación: check y 38 pruebas generales; recorrido en navegador desde Perfil → Directorio → menú → Editar ficha y búsqueda sin resultados, a 320 y 390 px y escritorio.
+
 ## 2026-12-03 · Eliminación definitiva de usuarios
 
 - RF05–RF08 y CP01. Dirección puede eliminar otras cuentas desde Directorio y Solicitudes, incluidas pendientes, rechazadas, inactivas y otros directores. Confirmación explícita; autoeliminación bloqueada. Se mantiene la baja reversible que conserva historial.

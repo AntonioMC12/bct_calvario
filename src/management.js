@@ -100,34 +100,46 @@ export async function management(content, ctx, mode, action) {
     [member.id,[member.name,member.instrument,member.voice].filter(Boolean).join(' · ')]));
   const add = isRequest ? '' : '<a class="button primary" href="' + membersRoute + '/nuevo">' + icon('plus') + 'Añadir miembro</a>';
   content.innerHTML = back('Gestión','#/gestion') + header(title,isRequest ? listed.length + ' pendientes de revisión' : 'Directorio interno',add) +
-    (listed.length ? (!isRequest ? '<div class="catalog-tools">' + field('query','Buscar componentes','type="search" autocomplete="off"') + '</div>' : '') +
+    (listed.length ? (!isRequest ? '<div class="member-search"><label class="member-search-field">' + icon('search') + '<span class="sr-only">Buscar componentes</span><input name="query" type="search" placeholder="Buscar componentes…" autocomplete="off"></label><p class="muted" id="member-count" role="status">' + listed.length + ' miembros</p></div>' : '') +
       '<div class="stack member-list">' + listed.map(member => '<article class="card member-card" data-member="' + esc(member.id) +
       '"><div class="member-heading"><span class="avatar">' + initials(member.name) + '</span><div><h2>' + esc(member.name) +
-      '</h2><p class="muted">' + instrument(member) + '</p>' +
-      (member.email ? '<p class="muted">' + esc(member.email) + '</p>' : '') +
+      '</h2>' + (instrument(member) ? '<p class="muted member-part">' + instrument(member) + '</p>' : '') +
+      (member.email ? '<p class="muted member-email">' + esc(member.email) + '</p>' : '') + '<div class="member-badges">' +
       (isRequest ? '<p class="muted">Solicitud · ' + displayTime(member.created_at) + '</p>' +
         (member.requires_email_verification && !member.email_verified_at ? pill('Correo pendiente de confirmar','accent') :
           member.email_verified_at ? pill('Correo confirmado','good') : pill('Revisión manual','waiting')) :
-        pill(role[member.role]) + ' ' + pill(accessStatus[member.status]) +
-        (member.email ? '' : ' ' + pill('Sin cuenta'))) + '</div></div>' +
+        pill(role[member.role]) + ' ' + pill(accessStatus[member.status],member.status === 'active' ? 'good status-dot' : '') +
+        (member.email ? '' : ' ' + pill('Sin cuenta'))) + (member.id === ctx.state.member.id ? pill('Tu cuenta','info') : '') + '</div></div></div>' +
       (isRequest ? '<form data-id="' + member.id + '" class="stack">' +
         (member.email_verified_at && Object.keys(roster).length ? '<label>Vincular a una ficha sin cuenta<select name="memberId">' +
           '<option value="">Crear un miembro nuevo</option>' + options(roster) + '</select></label>' : '') + '<div class="actions">' +
         button('Rechazar','secondary','data-choice="rejected"') +
         button('Aprobar','primary','data-choice="active"' +
           (member.requires_email_verification && !member.email_verified_at ? ' disabled' : '')) +
-        '</div>' + errorRegion + '</form>' : editableMember(member) ? actionLink('Editar ficha',membersRoute + '/' + member.id) : '') +
-      (member.id !== ctx.state.member.id ? '<form data-delete="' + esc(member.id) + '" class="stack">' + errorRegion + button('Eliminar usuario','secondary') + '</form>' : '') +
+        '</div>' + errorRegion + '</form>' : '') +
+      (member.id !== ctx.state.member.id ? '<details class="member-menu"><summary aria-label="Acciones de ' + esc(member.name) + '"><span aria-hidden="true">⋯</span></summary><div class="member-menu-panel">' +
+        (!isRequest && editableMember(member) ? '<a href="' + membersRoute + '/' + member.id + '">' + icon('pencil') + 'Editar ficha</a>' : '') +
+        '<form data-delete="' + esc(member.id) + '">' + errorRegion + button('Eliminar usuario','member-delete') + '</form></div></details>' : '') +
       '</article>').join('') + '</div>' :
     empty(isRequest ? 'No hay solicitudes pendientes.' : 'No hay componentes en el directorio.'));
   const search = content.querySelector('[name="query"]');
   if (search) search.oninput = () => {
     const query = normalize(search.value);
+    let visible = 0;
     content.querySelectorAll('[data-member]').forEach((card,index) => {
       const person = listed[index];
       card.hidden = !normalize([person.name,person.email,person.instrument,person.voice].join(' ')).includes(query);
+      if (!card.hidden) visible++;
     });
+    content.querySelector('#member-count').textContent = query ? visible + ' de ' + listed.length + ' miembros' : listed.length + ' miembros';
   };
+  for (const menu of content.querySelectorAll('.member-menu')) {
+    menu.addEventListener('toggle',() => {
+      if (menu.open) content.querySelectorAll('.member-menu').forEach(other => { if (other !== menu) other.open = false; });
+    });
+    menu.addEventListener('focusout',event => { if (event.relatedTarget && !menu.contains(event.relatedTarget)) menu.open = false; });
+    menu.addEventListener('keydown',event => { if (event.key === 'Escape') { menu.open = false; menu.querySelector('summary').focus(); } });
+  }
   for (const form of content.querySelectorAll('form[data-delete]')) {
     bindForm(form,async () => {
       const person = listed.find(item => item.id === form.dataset.delete);

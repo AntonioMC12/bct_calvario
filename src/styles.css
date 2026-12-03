@@ -845,3 +845,43 @@ dialog .actions { justify-content: flex-end; }
 .material-facts dt { font-size: .78rem; color: var(--stone); }
 .material-facts dd { margin-top: .2rem; overflow-wrap: anywhere; white-space: pre-wrap; }
 .material-loan { padding-bottom: 1rem; border-bottom: 1px solid var(--line); }
+
+/* RF05–RF08 · Directorio compacto y acciones contextuales. */
+.member-search { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem 1rem; }
+.member-search-field { display: flex; align-items: center; gap: .65rem; flex: 1 1 18rem; margin: 0; padding: 0 .85rem; border: 1px solid var(--control); border-radius: 12px; background: var(--surface); }
+.member-search-field .icon { width: 19px; height: 19px; color: var(--stone); }
+.member-search-field input { border: 0; background: transparent; padding: .8rem 0; min-height: 48px; box-shadow: none; font-size: .85rem; }
+.member-search-field:focus-within { outline: 2px solid var(--link); outline-offset: 2px; }
+.member-search-field input:focus { outline: none; }
+.member-search > p { font-size: .78rem; }
+.member-list { gap: .65rem; }
+.member-list .member-card { position: relative; display: grid; grid-template-columns: minmax(0,1fr) 44px; align-items: start; gap: .6rem; padding: 1rem; border-radius: 14px; box-shadow: none; }
+.member-card[hidden] { display: none; }
+.member-card .member-heading { gap: .7rem; align-items: flex-start; }
+.member-card .member-heading > .avatar { min-width: 40px; width: 40px; height: 40px; font-size: .8rem; margin-top: .1rem; }
+.member-card h2 { font-size: 1rem; line-height: 1.3; letter-spacing: -.02em; text-wrap: initial; }
+.member-card .member-email, .member-card .member-part { font-size: .8rem; line-height: 1.4; margin-top: .2rem; }
+.member-badges { display: flex; gap: .3rem; flex-wrap: wrap; margin-top: .5rem; }
+.member-heading .member-badges .pill { margin: 0; font-size: .67rem; padding: .2rem .5rem; }
+.member-card > form[data-id] { grid-column: 1 / -1; }
+.member-menu { grid-column: 2; grid-row: 1; align-self: start; }
+.member-menu summary { display: flex; align-items: center; justify-content: center; width: 44px; height: 44px; border-radius: 10px; cursor: pointer; list-style: none; color: var(--stone); font-size: 1.65rem; line-height: 1; }
+.member-menu summary::-webkit-details-marker { display: none; }
+.member-menu summary:hover, .member-menu[open] summary { color: var(--ink); background: var(--ivory); }
+.member-card:has(.member-menu[open]) { z-index: 3; }
+.member-menu-panel { position: absolute; z-index: 4; right: 1rem; top: 3.9rem; width: min(230px,calc(100% - 2rem)); padding: .35rem; background: var(--surface); border: 1px solid var(--line); border-radius: 12px; box-shadow: 0 8px 28px #00000020; }
+.member-menu-panel a, .member-menu-panel .button { display: flex; width: 100%; min-height: 44px; align-items: center; gap: .6rem; padding: .65rem .75rem; border: 0; border-radius: 8px; background: transparent; color: var(--ink); text-decoration: none; font-size: .85rem; font-weight: 600; }
+.member-menu-panel .icon { width: 18px; height: 18px; }
+.member-menu-panel .member-delete { color: var(--link); }
+.member-menu-panel a:hover, .member-menu-panel .button:hover { background: var(--ivory); }
+.member-menu-panel .error:empty { display: none; }
+
+@media (min-width: 1100px) {
+  .member-list { grid-template-columns: repeat(2,minmax(0,1fr)); }
+}
+@media (max-width: 600px) {
+  #view:has(.member-search) .page-head { gap: .6rem; margin-bottom: 1rem; }
+  #view:has(.member-search) .page-head h1 { font-size: 1.5rem; }
+  #view:has(.member-search) .page-head .muted { margin-top: .3rem; font-size: .8rem; }
+  #view:has(.member-search) .page-head > .button { min-height: 44px; padding-inline: .65rem; font-size: .8rem; }
+}
