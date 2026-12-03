@@ -155,11 +155,21 @@ function memberEditor(content, ctx, member = null) {
     musicalFields(ctx.state.data.catalogValues,member) + '</div>' + errorRegion +
     '<div class="actions">' + button(member ? 'Guardar cambios' : 'Añadir miembro') + '</div></form>' +
     (member ? '<form id="member-deactivate" class="card stack">' + errorRegion + '<div class="actions">' +
-      button('Dar de baja','secondary') + '</div></form>' : '');
+      button('Dar de baja','secondary') + '</div></form>' : '') +
+    (member?.email ? '<form id="member-grant-director" class="card stack"><h2>Permisos de Dirección</h2>' +
+      '<p>Este usuario podrá gestionar la banda y conceder el rol de Dirección a otros miembros.</p>' + errorRegion +
+      '<div class="actions">' + button('Conceder rol de Dirección','secondary') + '</div></form>' : '');
   bindMusicalFields(content.querySelector('#member-details'),ctx.state.data.catalogValues,member);
   bindForm(content.querySelector('#member-details'),async input => {
     await ctx.api(endpoint,member ? 'PUT' : 'POST',input);
     ctx.toast(member ? 'Ficha actualizada' : 'Miembro añadido');
+    ctx.go(membersRoute);
+  });
+  if (member?.email) bindForm(content.querySelector('#member-grant-director'),async () => {
+    if (!await ctx.confirmAction('¿Conceder rol de Dirección?',
+      member.name + ' · ' + member.email + '. Tendrá todos los permisos de gestión y podrá dar este rol a otros miembros.', 'Conceder rol')) return;
+    await ctx.api(endpoint + '/grant-director','POST',{});
+    ctx.toast('Rol de Dirección concedido');
     ctx.go(membersRoute);
   });
   if (member) bindForm(content.querySelector('#member-deactivate'),async () => {
