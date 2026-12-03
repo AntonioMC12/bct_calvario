@@ -749,3 +749,21 @@ dialog .actions { justify-content: flex-end; }
   .pdf-toolbar [data-download] span { display: none; }
   .pdf-toolbar [data-download] { min-width: 40px; }
 }
+
+.material-detail-view > .page-head, .material-detail-view .section-head { margin: 0; }
+.material-stock { display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); gap: .6rem; }
+.material-stock > div { display: grid; gap: .2rem; padding: .85rem .5rem; text-align: center; background: var(--surface); border: 1px solid var(--line); border-radius: 12px; }
+.material-stock strong { font-size: 1.65rem; line-height: 1.2; }
+.material-stock span { font-size: .78rem; color: var(--stone); }
+.material-stock > div:first-child { background: var(--soft-red); color: var(--link); }
+.material-details { padding: 0; overflow: hidden; }
+.material-details > summary { display: flex; align-items: center; gap: .6rem; padding: 1rem; cursor: pointer; list-style: none; }
+.material-details > summary::-webkit-details-marker { display: none; }
+.material-details > summary strong { flex: 1; }
+.material-details > summary .icon { width: 18px; height: 18px; transform: rotate(90deg); }
+.material-details[open] > summary .icon { transform: rotate(-90deg); }
+.material-details-body { padding: 1rem; border-top: 1px solid var(--line); }
+.material-facts { display: grid; grid-template-columns: repeat(auto-fit,minmax(130px,1fr)); gap: .85rem; }
+.material-facts dt { font-size: .78rem; color: var(--stone); }
+.material-facts dd { margin-top: .2rem; overflow-wrap: anywhere; white-space: pre-wrap; }
+.material-loan { padding-bottom: 1rem; border-bottom: 1px solid var(--line); }
