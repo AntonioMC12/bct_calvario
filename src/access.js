@@ -1,4 +1,4 @@
-import { back, bindForm, button, errorRegion, esc, field, header, icon, link, pill } from './ui.js';
+import { back, bindForm, button, errorRegion, esc, header, icon, link, pill } from './ui.js';
 import { bindGoogle, googleButton, googleRegistration } from './google.js';
 import { musicalFields, bindMusicalFields } from './part-options.js';
 
@@ -14,16 +14,17 @@ function authField(name, label, glyph, attributes, action = '', assistance = '')
     icon(glyph) + '<input id="auth-' + name + '" name="' + name + '" ' + attributes + '>' + action + '</div></div>';
 }
 
-function accessFrame(body) {
-  return '<main class="access"><div class="access-brand">' +
+function accessFrame(body, entry) {
+  return '<main class="access' + (entry ? ' access-entry' : '') + '"><div class="access-brand">' +
     '<div class="access-emblem"><img src="./public/escudo_calvario_vector.svg" width="1080" height="1080" alt="Escudo de la banda"></div>' +
-    '<p class="access-name"><span class="access-kicker">Banda de Cornetas y Tambores del</span> ' +
+    '<p class="access-name"><span class="access-kicker">Banda de Cornetas y Tambores' + (entry ? '' : ' del') + '</span> ' +
+    (entry ? '<span class="access-title" aria-hidden="true">Calvario</span>' : '') +
     '<span class="access-wordmark">Santísimo Cristo del Calvario</span></p></div>' +
     '<section class="access-panel"><div class="access-content">' + body + '</div></section></main>';
 }
 
-function showAccess(shell, body) {
-  shell.innerHTML = accessFrame(body);
+function showAccess(shell, body, entry = false) {
+  shell.innerHTML = accessFrame(body,entry);
   const heading = shell.querySelector('h1');
   document.title = heading.textContent + ' · Calvario';
   heading.focus({ preventScroll:true });
@@ -46,31 +47,36 @@ function accountStatus(member) {
 }
 
 function accessForm(requesting, offline, mailEnabled, values) {
-  const password = requesting ? newPassword :
+  const password = requesting ? newPassword + ' aria-describedby="access-password-help"' :
     'type="password" required maxlength="128" autocomplete="current-password" placeholder="••••••••••••"';
   const reveal = '<button type="button" class="auth-reveal" id="show-password" aria-label="Mostrar contraseña" aria-pressed="false">' +
     icon('eye') + '</button>';
-  const recovery = !requesting && mailEnabled ? link('¿Olvidaste tu clave?','#/recuperar') : '';
-  return (requesting ? back('Acceso','#/inicio') + header('Únete a la banda',
-    mailEnabled ? 'Dirección revisará tu solicitud después de que confirmes el correo.' : 'Dirección revisará tu solicitud antes de darte acceso. No necesitas confirmar el correo.','','Portal de componentes') :
-    '<header class="page-head cinematic-heading"><div class="cinematic-meta"><p class="eyebrow">Portal de componentes</p>' +
-    '<span class="cinematic-badge">Área privada</span></div><h1 tabindex="-1">Inicia sesión</h1>' +
-    '<p class="muted">Introduce las credenciales oficiales de tu cuenta.</p></header>') +
+  const assistance = requesting ? '<small class="muted" id="access-password-help">Mínimo 12 caracteres</small>' :
+    mailEnabled ? link('¿Olvidaste tu clave?','#/recuperar') : '';
+  const description = requesting ? (mailEnabled ? 'Confirma tu correo para continuar.' :
+    'Dirección revisará tu solicitud.') : 'Introduce los datos de tu cuenta de músico.';
+  return '<header class="page-head cinematic-heading"><h1 tabindex="-1">' + (requesting ? 'Solicitar acceso' : 'Inicia sesión') +
+    '</h1><p class="muted">' + description + '</p></header>' +
     (offline ? '<p class="callout">Necesitas conexión para entrar o solicitar acceso.</p>' : '') +
     '<form class="stack cinematic-form" id="access-form">' +
     (requesting ? authField('name','Nombre y apellidos','perfil','required autocomplete="name" maxlength="120"') : '') +
-    emailField() + authField('password','Contraseña','lock',password,reveal,recovery) +
-    (requesting ? '<p class="muted">Usa una contraseña de al menos 12 caracteres.</p><div class="field-grid">' +
+    emailField() + authField('password','Contraseña','lock',password,reveal,assistance) +
+    (requesting ? '<div class="field-grid access-parts">' +
       musicalFields(values) + '</div>' :
       '<label class="auth-remember"><input id="remember-email" type="checkbox"> Recordar mi correo en este dispositivo</label>') +
     errorRegion + '<button type="submit" class="button primary access-submit">' + icon(requesting ? 'arrow' : 'login') +
     (requesting ? 'Enviar solicitud' : 'Entrar') + '</button></form>';
 }
 
+function accessSwitcher(requesting) {
+  return '<nav class="access-switcher" aria-label="Modo de acceso">' +
+    '<a href="#/inicio"' + (requesting ? '' : ' aria-current="page"') + '>Iniciar sesión</a>' +
+    '<a href="#/solicitud"' + (requesting ? ' aria-current="page"' : '') + '>Solicitar acceso</a></nav>';
+}
+
 function accessFooter(accessRequestsEnabled) {
-  return (accessRequestsEnabled ? '<a class="button secondary" href="#/solicitud">Solicitar acceso</a>' : '') + '<footer class="access-help">' + icon('shield') +
-    '<p>Portal de acceso exclusivo para componentes, aspirantes y dirección. ' +
-    (accessRequestsEnabled ? '¿No tienes cuenta? Envía tu solicitud con el botón «Solicitar acceso».' : 'Solicita el alta a Dirección.') + '</p></footer>';
+  return '<footer class="access-help' + (accessRequestsEnabled ? ' access-help-private' : '') + '">' + icon('shield') +
+    '<p>' + (accessRequestsEnabled ? 'Portal privado para componentes y aspirantes.' : 'Solicita el alta a Dirección.') + '</p></footer>';
 }
 
 function rememberEmail(email) {
@@ -133,13 +139,20 @@ export function access(shell, ctx, route, id) {
     return;
   }
   const google = !member && !ctx.state.offline && ctx.state.google;
-  const federated = '<p class="auth-divider">O accede mediante</p><form class="stack google-access" id="google-form"' +
-    (google ? '' : ' aria-label="Acceso con Google no disponible" title="Acceso con Google no disponible"') + '>' +
-    errorRegion + googleButton('Acceder con Google') +
-    button('Usar otra cuenta de Google','quiet','type="submit" data-choose-account="true" disabled') + '</form>';
-  showAccess(shell,member && member.status !== 'active' ? accountStatus(member) :
-    accessForm(requesting,ctx.state.offline,ctx.state.mailEnabled,ctx.state.catalogValues) +
-    (!requesting || google ? federated : '') + (requesting ? '' : accessFooter(ctx.state.accessRequestsEnabled)));
+  const federated = google ? '<p class="auth-divider">O accede mediante</p>' +
+    '<form class="google-access" id="google-form">' + errorRegion +
+    googleButton('Continuar con Google') +
+    button('Otra cuenta','quiet','type="submit" data-choose-account="true" aria-label="Usar otra cuenta de Google" disabled') +
+    '</form>' : '';
+  if (member && member.status !== 'active') {
+    showAccess(shell,accountStatus(member));
+  } else {
+    showAccess(shell,'<div class="cinematic-meta"><p class="eyebrow">Portal de componentes</p>' +
+      '<span class="cinematic-badge">Área privada</span></div>' +
+      (ctx.state.accessRequestsEnabled ? accessSwitcher(requesting) : '') +
+      accessForm(requesting,ctx.state.offline,ctx.state.mailEnabled,ctx.state.catalogValues) +
+      federated + accessFooter(ctx.state.accessRequestsEnabled),true);
+  }
   const googleForm = shell.querySelector('#google-form');
   if (google && googleForm) bindGoogle(googleForm,google,async idToken => {
     try {

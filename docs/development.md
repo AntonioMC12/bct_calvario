@@ -1,5 +1,11 @@
 # Seguimiento del desarrollo
 
+## 2026-12-03 · Acceso móvil según la referencia
+
+- RF05–RF08 y CP01. Se recompone la pantalla de entrada con la foto, el escudo y el panel de la referencia. El selector cambia entre Iniciar sesión y Solicitar acceso por las rutas existentes. Google sigue disponible en ambos formularios cuando está configurado. Se conserva la contraseña en el alta por correo y el campo de voz cuando corresponde.
+- El acceso ocupa la altura visible en móvil y la foto absorbe el espacio restante. El panel puede desplazarse si el contenido supera la altura disponible por el teclado, los errores o el tamaño de texto. Caché PWA v38. Publicación de la interfaz en GitHub Pages.
+- Se comprobó en navegador a 320 × 568, 375 × 667 y 390 × 844. Ambos formularios caben completos con Google habilitado y una voz visible en la solicitud. Se envió una solicitud de prueba desde el selector. Pasaron check y 36 pruebas.
+
 ## 2026-12-03 · Solicitudes con revisión manual y acceso sin tirador
 
 - RF05–RF08 y CP01. El usuario elige explícitamente revisión manual por Dirección sin confirmar el correo. El piloto habilita allowManualRequests: las altas con nombre, correo, contraseña, instrumento y voz quedan pendientes, sin acceso a los datos privados hasta aprobación. Si se configura envío de correo, las nuevas altas siguen exigiendo verificación. No se marcan correos como verificados por aprobar manualmente, ni se permite vincular fichas sin confirmar identidad.
