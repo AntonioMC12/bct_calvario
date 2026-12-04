@@ -71,6 +71,8 @@ test('importa SQLite con PDF, identidad e historial y deja fuera los accesos tem
     source.prepare("UPDATE members SET reviewed_by = 'admin' WHERE id = 'musician'").run();
     source.prepare("INSERT INTO events(id,title,type,starts,ends,location,town,meeting,description) VALUES ('event','Ensayo','Ensayo',?,?,'','','','')")
       .run(now,new Date(Date.now() + 3600000).toISOString());
+    source.prepare("UPDATE events SET restricted = 1, created_by = 'admin' WHERE id = 'event'").run();
+    source.prepare("INSERT INTO event_members VALUES ('event','musician')").run();
     source.prepare("INSERT INTO intentions VALUES ('event','musician','yes','',1,'musician',?,NULL)").run(now);
     source.prepare("INSERT INTO works VALUES ('score','Obra','Autor','Marcha')").run();
     source.prepare(`INSERT INTO files(id,work_id,name,instrument,voice,content,digest,approved)
@@ -94,6 +96,9 @@ test('importa SQLite con PDF, identidad e historial y deja fuera los accesos tem
     assert.equal(counts.members,2);
     assert.equal(counts.files,1);
     assert.equal(counts.intentions,1);
+    assert.equal(counts.event_members,1);
+    assert.deepEqual(await db.prepare("SELECT restricted, created_by FROM events WHERE id = 'event'").get(),
+      { restricted:1,created_by:'admin' });
     assert.equal(counts.material_requests,1);
     assert.equal((await db.prepare("SELECT status FROM material_requests WHERE id = 'request'").get()).status,'pending');
     assert.equal((await db.prepare("SELECT reviewed_by FROM members WHERE id = 'musician'").get()).reviewed_by,'admin');

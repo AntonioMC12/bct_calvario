@@ -754,6 +754,9 @@ dialog .actions { justify-content: flex-end; }
 @media (prefers-reduced-motion: no-preference) and (hover: hover) {
   .button.primary:hover:not(:disabled) { transform: translateY(-1px); box-shadow: 0 5px 12px #6d000529; }
 }
+.audience-options summary { cursor: pointer; padding: 0.65rem 0; }
+.audience-options > div { max-height: 16rem; overflow-y: auto; }
+
 @media (prefers-reduced-motion: reduce) {
   .button, a.row, .rail nav a, .segments button, #feedback { transition: none; }
 }

@@ -1,5 +1,6 @@
 import { validateMusicalSelection } from './catalog-values.mjs';
 import { randomUUID } from 'node:crypto';
+import { memberRoles } from '../src/roles.js';
 import { audit } from './events.mjs';
 import { choice, requireThat, text } from './http.mjs';
 import { transaction } from './store.mjs';
@@ -77,7 +78,7 @@ export async function saveMember(db, actor, input, id = null) {
   const voice = text(input.voice, 80, 'Voz');
 
   return transaction(db, async () => {
-    const previous = id ? await db.prepare("SELECT instrument,voice FROM members WHERE id = ? AND status = 'active' AND role = 'musician'").get(id) : null;
+    const previous = id ? await db.prepare("SELECT instrument,voice FROM members WHERE id = ? AND status = 'active' AND role <> 'director'").get(id) : null;
     if (id) requireThat(previous,404,'No se encuentra un músico activo.');
     if ((!previous || previous.instrument !== instrument || previous.voice !== voice) && (instrument || voice)) {
       await validateMusicalSelection(db,instrument,voice);
@@ -93,7 +94,7 @@ export async function saveMember(db, actor, input, id = null) {
     }
     const result = await db.prepare(`
       UPDATE members SET name = ?, instrument = ?, voice = ?
-      WHERE id = ? AND status = 'active' AND role = 'musician'
+      WHERE id = ? AND status = 'active' AND role <> 'director'
     `).run(name, instrument, voice, id);
     requireThat(result.changes, 404, 'No se encuentra un músico activo.');
     await audit(db, actor.id, 'member.update', id);
@@ -104,7 +105,7 @@ export async function saveMember(db, actor, input, id = null) {
 export async function deactivateMember(db, id, actorId = null) {
   return transaction(db, async () => {
     const result = await db.prepare(`
-      UPDATE members SET status = 'inactive' WHERE id = ? AND status = 'active' AND role = 'musician'
+      UPDATE members SET status = 'inactive' WHERE id = ? AND status = 'active' AND role <> 'director'
     `).run(id);
     requireThat(result.changes, 404, 'No se encuentra un músico activo.');
     await db.prepare('DELETE FROM sessions WHERE member_id = ?').run(id);
@@ -115,15 +116,20 @@ export async function deactivateMember(db, id, actorId = null) {
 }
 
 export async function grantDirector(db, actor, id) {
+  return setMemberRole(db, actor, id, 'director');
+}
+
+export async function setMemberRole(db, actor, id, role) {
+  requireThat(memberRoles.includes(role),422,'Selecciona un rol válido.');
   return transaction(db, async () => {
     const manager = await db.prepare("SELECT id FROM members WHERE id = ? AND status = 'active' AND role = 'director'").get(actor.id);
     requireThat(manager,403,'Solo Dirección puede conceder este rol.');
     const result = await db.prepare(`
-      UPDATE members SET role = 'director'
-      WHERE id = ? AND status = 'active' AND role = 'musician' AND email IS NOT NULL
-    `).run(id);
+      UPDATE members SET role = ?
+      WHERE id = ? AND status = 'active' AND role <> 'director' AND role <> ? AND email IS NOT NULL
+    `).run(role,id,role);
     requireThat(result.changes,409,'Selecciona un músico activo con cuenta que todavía no sea de Dirección.');
-    await audit(db,actor.id,'member.grant_director',id);
-    return { id,role:'director' };
+    await audit(db,actor.id,role === 'director' ? 'member.grant_director' : 'member.set_role',id);
+    return { id,role };
   });
 }

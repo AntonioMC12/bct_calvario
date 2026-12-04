@@ -3,10 +3,31 @@ import { Buffer } from 'node:buffer';
 import { transaction } from './store.mjs';
 import { choice, integer, requireThat, text } from './http.mjs';
 import { madridInstant } from '../src/time.js';
-import { canManage } from '../src/roles.js';
+import { canManage, canTakeAttendance } from '../src/roles.js';
 
 export const types = ['Ensayo', 'Actuación', 'Reunión', 'Procesión', 'Certamen', 'Concierto'];
 const now = () => new Date().toISOString();
+const invited = 'e.restricted = 0 OR em.member_id IS NOT NULL';
+
+export async function eventAudience(db) {
+  return db.prepare("SELECT id, name, instrument, voice FROM members WHERE status = 'active' ORDER BY name, id").all();
+}
+
+async function saveAudience(db, eventId, audience) {
+  requireThat(Array.isArray(audience?.members) && audience.members.length <= 1000 &&
+    Array.isArray(audience?.instruments) && audience.instruments.length <= 1000, 422, 'Los destinatarios no son válidos.');
+  const ids = new Set(audience.members.map(value => text(value,64,'Componente',true)));
+  const instruments = new Set(audience.instruments.map(value => text(value,80,'Instrumento',true)));
+  const roster = await eventAudience(db);
+  const activeIds = new Set(roster.map(member => member.id));
+  const activeInstruments = new Set(roster.map(member => member.instrument));
+  requireThat([...ids].every(id => activeIds.has(id)) && [...instruments].every(group => activeInstruments.has(group)),
+  422, 'Algún destinatario ya no está disponible. Vuelve a abrir la convocatoria.');
+  const selected = roster.filter(member => ids.has(member.id) || instruments.has(member.instrument));
+  requireThat(selected.length, 422, 'Selecciona al menos un miembro o un grupo de instrumentos.');
+  const insert = db.prepare('INSERT INTO event_members(event_id, member_id) VALUES (?, ?)');
+  for (const member of selected) await insert.run(eventId,member.id);
+}
 
 export async function audit(db, actor, action, target) {
   await db.prepare('INSERT INTO audit(actor_id, action, target, created_at) VALUES (?, ?, ?, ?)').run(actor, action, target, now());
@@ -18,8 +39,12 @@ export async function notify(db, title, message, event = null, author = null) {
     await db.prepare('INSERT INTO notices VALUES (?, ?, ?, ?, ?, ?)').run(id, title, message, now(), event, author);
     await db.prepare(`
       INSERT INTO inbox(notice_id, member_id)
-      SELECT ?, id FROM members WHERE status = 'active' AND email IS NOT NULL
-    `).run(id);
+      SELECT ?, m.id FROM members m WHERE m.status = 'active' AND m.email IS NOT NULL
+        AND (CAST(? AS TEXT) IS NULL OR EXISTS (
+          SELECT 1 FROM events e LEFT JOIN event_members em ON em.event_id = e.id AND em.member_id = m.id
+          WHERE e.id = ? AND (${invited})
+        ))
+    `).run(id, event, event);
     return id;
   });
 }
@@ -51,16 +76,32 @@ export async function eventById(db, id, { lock = false } = {}) {
 export async function eventList(db, member) {
   return await db.prepare(`
     SELECT e.*, coalesce(i.value, 'unset') AS intention, coalesce(i.reason, '') AS reason,
-      coalesce(i.version, 0) AS intention_version, coalesce(p.value,'unset') AS presence
+      coalesce(i.version, 0) AS intention_version, coalesce(p.value,'unset') AS presence,
+      CASE WHEN ${invited} THEN 1 ELSE 0 END AS invited
     FROM events e
     LEFT JOIN intentions i ON i.event_id = e.id AND i.member_id = ?
     LEFT JOIN presence p ON p.event_id = e.id AND p.member_id = ?
+    LEFT JOIN event_members em ON em.event_id = e.id AND em.member_id = ?
+    WHERE (${invited}) OR ? = 1 OR (? = 1 AND (e.roll_call = 1 OR e.created_by = ?))
     ORDER BY starts, id
-  `).all(member.id, member.id);
+  `).all(member.id, member.id, member.id, Number(canManage(member.role)), Number(canTakeAttendance(member.role)), member.id);
+}
+
+export async function invitedToEvent(db, event, memberId) {
+  return !event.restricted || Boolean(await db.prepare('SELECT 1 FROM event_members WHERE event_id = ? AND member_id = ?')
+    .get(event.id, memberId));
+}
+
+export async function visibleEvent(db, member, id) {
+  const event = await eventById(db, id);
+  event.invited = Number(await invitedToEvent(db, event, member.id));
+  requireThat(event.invited || canManage(member.role) || (canTakeAttendance(member.role) && (event.roll_call || event.created_by === member.id)),
+    404, 'No se encuentra el evento.');
+  return event;
 }
 
 export async function eventDetail(db, member, id) {
-  const event = await eventById(db, id);
+  const event = await visibleEvent(db, member, id);
   const management = Number(canManage(member.role));
   const own = await db.prepare('SELECT value AS intention, reason, version AS intention_version FROM intentions WHERE event_id = ? AND member_id = ?')
     .get(id, member.id);
@@ -72,9 +113,11 @@ export async function eventDetail(db, member, id) {
     FROM members m
     LEFT JOIN intentions i ON i.member_id = m.id AND i.event_id = ?
     LEFT JOIN presence p ON p.member_id = m.id AND p.event_id = ?
-    WHERE m.status = 'active' OR i.member_id IS NOT NULL OR p.member_id IS NOT NULL
+    LEFT JOIN event_members em ON em.member_id = m.id AND em.event_id = ?
+    WHERE (? = 0 OR em.member_id IS NOT NULL)
+      AND (m.status = 'active' OR i.member_id IS NOT NULL OR p.member_id IS NOT NULL)
     ORDER BY m.instrument, m.voice, m.name
-  `).all(management, management, management, id, id);
+  `).all(Number(canTakeAttendance(member.role)), management, management, id, id, id, event.restricted);
   const attachments = await db.prepare('SELECT id, name, length(content) AS bytes FROM files WHERE event_id = ?').all(id);
   return { event: { ...event, intention: 'unset', reason: '', intention_version: 0, ...own }, roster, attachments };
 }
@@ -132,9 +175,11 @@ export async function saveEvent(db, actor, input, id) {
     if (!id) {
       id = randomUUID();
       await db.prepare(`
-        INSERT INTO events(id, title, type, starts, ends, location, town, meeting, description, reminder_minutes, roll_call)
-        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-      `).run(id, title, type, starts, ends, location, town, meeting, description, minutes, Number(input.roll_call ?? true));
+        INSERT INTO events(id, title, type, starts, ends, location, town, meeting, description, reminder_minutes, roll_call, restricted, created_by)
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+      `).run(id, title, type, starts, ends, location, town, meeting, description, minutes,
+        Number(input.roll_call ?? true), Number(input.audience != null), actor.id);
+      if (input.audience != null) await saveAudience(db, id, input.audience);
       await notify(db, 'Nueva convocatoria', title, id, actor.id);
       await audit(db, actor.id, 'event.create', id);
     } else {
@@ -180,6 +225,7 @@ export async function saveIntention(db, actor, eventId, memberId, input) {
   integer(input.version, 0, Number.MAX_SAFE_INTEGER, 'Versión');
   return transaction(db, async () => {
     const event = await eventById(db, eventId);
+    requireThat(await invitedToEvent(db,event,memberId), 404, 'No se encuentra la convocatoria para este componente.');
     const member = await db.prepare("SELECT id FROM members WHERE id = ? AND status = 'active'").get(memberId);
     requireThat(member, 404, 'El componente no está activo.');
     const current = await db.prepare('SELECT * FROM intentions WHERE event_id = ? AND member_id = ?').get(eventId, memberId);
@@ -221,6 +267,7 @@ export async function savePresence(db, actor, eventId, input) {
       const id = text(row?.id, 64, 'Componente', true);
       const value = choice(row?.value, ['present','absent','unset'], 'Presencia');
       requireThat(await member.get(id), 404, 'El componente no está activo.');
+      requireThat(await invitedToEvent(db,event,id), 404, 'El componente no está convocado.');
       await save.run(eventId, id, value, actor.id, now());
     }
     if (input.rows.length) await audit(db, actor.id, 'presence.update', eventId);

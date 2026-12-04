@@ -5,8 +5,8 @@ import { Zip, ZipPassThrough } from 'fflate';
 import { PDFDocument } from 'pdf-lib';
 import { digest } from './security.mjs';
 import { requireThat, text } from './http.mjs';
-import { audit, eventById } from './events.mjs';
-import { canManage } from '../src/roles.js';
+import { audit, eventById, visibleEvent } from './events.mjs';
+import { canManage, canManageMaterial } from '../src/roles.js';
 import { samePart } from '../src/parts.js';
 import { transaction } from './store.mjs';
 
@@ -14,10 +14,10 @@ const archived = `CASE WHEN EXISTS (SELECT 1 FROM files newer WHERE newer.replac
   THEN 1 ELSE 0 END AS archived`;
 
 const currentScore = file => file.approved && !file.archived;
-const scoreAllowed = (file, member) => canManage(member.role) || (currentScore(file) && samePart(file, member));
+const scoreAllowed = (file, member) => canManageMaterial(member.role) || (currentScore(file) && samePart(file, member));
 
 export async function catalog(db, member) {
-  const management = canManage(member.role);
+  const management = canManageMaterial(member.role);
   const scores = await db.prepare(`
     SELECT f.id, f.work_id, f.name, f.instrument, f.voice, f.approved, f.replaces_id, length(f.content) AS bytes, ${archived}
     FROM files f WHERE f.work_id IS NOT NULL AND (f.approved = 1 OR ? = 1)
@@ -106,6 +106,7 @@ export async function servePdf(db, member, id, response) {
   const file = await db.prepare(`SELECT f.*, ${archived} FROM files f WHERE f.id = ?`).get(id);
   requireThat(file && (file.work_id ? scoreAllowed(file,member) : file.approved || canManage(member.role)),
     404, 'Documento no encontrado.');
+  if (file.event_id) await visibleEvent(db,member,file.event_id);
   response.writeHead(200, {
     'Content-Type': 'application/pdf',
     'Content-Disposition': "inline; filename*=UTF-8''" + encodeURIComponent(file.name).replace(/['()*]/g, c =>

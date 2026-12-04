@@ -1,7 +1,7 @@
 import { actionLink, area, back, bindForm, button, displayTime, empty, errorRegion, esc, field, header, icon, initials, instrument,
   normalize, options, otherIntention, pill, role, row, sectionTitle } from './ui.js';
 import { localMinute } from './time.js';
-import { canManage } from './roles.js';
+import { canCreateEvents, canManage, canManageMaterial, canTakeAttendance, memberRoles } from './roles.js';
 import { musicalFields, bindMusicalFields } from './part-options.js';
 
 const eventTypes = ['Ensayo','Actuación','Reunión','Procesión','Certamen','Concierto'];
@@ -9,27 +9,38 @@ const manager = state => !state.offline && canManage(state.member.role);
 const accessStatus = { active:'Activo',pending:'Pendiente',rejected:'Rechazado',inactive:'De baja' };
 const eventRoute = id => '#/calendario/' + id;
 const membersRoute = '#/gestion/miembros';
-const editableMember = member => member.status === 'active' && member.role === 'musician';
+const editableMember = member => member.status === 'active' && !canManage(member.role);
+export const hasManagementTools = state => !state.offline &&
+  (canManageMaterial(state.member.role) || canCreateEvents(state.member.role));
 
-export function managementTools() {
+export function managementTools(member) {
   const group = (title, glyph, entries) => '<section class="management-group row-list"><header><span class="tile">' +
     icon(glyph) + '</span><h3>' + title + '</h3></header>' + entries + '</section>';
+  const inventory = row('Material','Inventario, préstamos y devoluciones','#/gestion/material','box');
+  const scores = row('Carga de partituras','Gestionar obras y subir PDF','#/repertorio/archivo','upload') +
+    row('Validar partituras','Revisar PDF pendientes de distribución','#/repertorio/validacion','check-ring');
+  const attendance = row('Pasar lista','Registrar presencia real','#/gestion/presencia','clipboard');
+  if (!canManage(member.role)) {
+    return '<div class="management-grid">' + (canManageMaterial(member.role) ?
+      group('Material y repertorio','folder',inventory + scores) :
+      group('Convocatorias y asistencia','calendario',
+        row('Nuevo evento','Crear una convocatoria','#/calendario/nuevo','calendario') + attendance)) + '</div>';
+  }
   return '<div class="management-grid">' +
     group('Banda y material','users',
       row('Solicitudes','Revisar nuevas incorporaciones','#/gestion/solicitudes','perfil') +
       row('Directorio','Miembros y cuentas de acceso',membersRoute,'users') +
-      row('Material','Inventario, préstamos y devoluciones','#/gestion/material','box')) +
+      inventory) +
     group('Convocatorias y asistencia','calendario',
       row('Eventos','Crear, editar y cancelar convocatorias','#/calendario','calendario') +
       row('Formaciones','Distribuir puestos y gestionar plantillas','#/gestion/formaciones','grid') +
       row('Corregir intenciones','Revisar respuestas de asistencia','#/gestion/corregir','perfil') +
-      row('Pasar lista','Registrar presencia real','#/gestion/presencia','clipboard') +
+      attendance +
       row('Informe de asistencia','Consultar y exportar por periodo','#/gestion/asistencia','chart')) +
     group('Archivo y comunicación','folder',
       row('Catálogo musical','Instrumentos, voces y géneros','#/gestion/catalogo','repertorio') +
-      row('Carga de partituras','Gestionar obras y subir PDF','#/repertorio/archivo','upload') +
-      row('Validar partituras','Revisar PDF pendientes de distribución','#/repertorio/validacion','check-ring') +
-      row('Publicar aviso','Enviar a las cuentas activas','#/gestion/aviso','announce')) + '</div>';
+      scores +
+      row('Publicar aviso','Publicar en la bandeja de avisos','#/gestion/aviso','announce')) + '</div>';
 }
 
 export function pdfContent(file) {
@@ -44,12 +55,13 @@ export function pdfContent(file) {
 }
 
 export async function management(content, ctx, mode, action) {
-  if (!manager(ctx.state)) {
+  if (!hasManagementTools(ctx.state) ||
+      (mode && !manager(ctx.state) && !(mode === 'presencia' && canTakeAttendance(ctx.state.member.role)))) {
     content.innerHTML = header('Gestión') + empty('Tu perfil no dispone de herramientas de gestión con esta conexión.');
     return;
   }
   if (!mode) {
-    content.innerHTML = header('Gestión',role[ctx.state.member.role]) + managementTools();
+    content.innerHTML = header('Gestión',role[ctx.state.member.role]) + managementTools(ctx.state.member);
     return;
   }
   if (['formaciones','corregir','presencia'].includes(mode)) {
@@ -180,20 +192,21 @@ function memberEditor(content, ctx, member = null) {
     '<div class="actions">' + button(member ? 'Guardar cambios' : 'Añadir miembro') + '</div></form>' +
     (member ? '<form id="member-deactivate" class="card stack">' + errorRegion + '<div class="actions">' +
       button('Dar de baja','secondary') + '</div></form>' : '') +
-    (member?.email ? '<form id="member-grant-director" class="card stack"><h2>Permisos de Dirección</h2>' +
-      '<p>Este usuario podrá gestionar la banda y conceder el rol de Dirección a otros miembros.</p>' + errorRegion +
-      '<div class="actions">' + button('Conceder rol de Dirección','secondary') + '</div></form>' : '');
+    (member?.email ? '<form id="member-role" class="card stack"><h2>Rol y permisos</h2>' +
+      '<label for="member-role-value">Rol</label><select id="member-role-value" name="role">' + options(Object.fromEntries(memberRoles.map(value => [value,role[value]])),member.role) +
+      '</select>' + errorRegion + '<div class="actions">' + button('Guardar rol','secondary') + '</div></form>' : '');
   bindMusicalFields(content.querySelector('#member-details'),ctx.state.data.catalogValues,member);
   bindForm(content.querySelector('#member-details'),async input => {
     await ctx.api(endpoint,member ? 'PUT' : 'POST',input);
     ctx.toast(member ? 'Ficha actualizada' : 'Miembro añadido');
     ctx.go(membersRoute);
   });
-  if (member?.email) bindForm(content.querySelector('#member-grant-director'),async () => {
-    if (!await ctx.confirmAction('¿Conceder rol de Dirección?',
+  if (member?.email) bindForm(content.querySelector('#member-role'),async input => {
+    if (input.role === member.role) return;
+    if (input.role === 'director' && !await ctx.confirmAction('¿Conceder rol de Dirección?',
       member.name + ' · ' + member.email + '. Tendrá todos los permisos de gestión y podrá dar este rol a otros miembros.', 'Conceder rol')) return;
-    await ctx.api(endpoint + '/grant-director','POST',{});
-    ctx.toast('Rol de Dirección concedido');
+    await ctx.api(endpoint + '/role','PUT',input);
+    ctx.toast('Rol actualizado');
     ctx.go(membersRoute);
   });
   if (member) bindForm(content.querySelector('#member-deactivate'),async () => {
@@ -205,17 +218,34 @@ function memberEditor(content, ctx, member = null) {
   });
 }
 
+function audienceFields(members) {
+  const instruments = [...new Set(members.map(member => member.instrument).filter(Boolean))]
+    .sort((a,b) => a.localeCompare(b,'es'));
+  const checkbox = (kind,value,label) => '<label class="choice"><input type="checkbox" data-audience="' +
+    kind + '" value="' + esc(value) + '"><span>' + esc(label) + '</span></label>';
+  return '<fieldset class="stack"><legend>Destinatarios</legend>' +
+    '<label for="audience-mode">Convocar a</label><select id="audience-mode" name="audience_mode"><option value="all">Toda la banda</option>' +
+    '<option value="selected">Miembros o grupos concretos</option></select>' +
+    '<div id="event-audience" class="stack" hidden>' +
+    (instruments.length ? '<details class="audience-options"><summary>Grupos de instrumentos</summary><div class="stack">' +
+      instruments.map(value => checkbox('instruments',value,value)).join('') + '</div></details>' : '') +
+    '<details class="audience-options"><summary>Miembros individuales</summary><div class="stack">' +
+    members.map(member => checkbox('members',member.id,[member.name,member.instrument,member.voice].filter(Boolean).join(' · '))).join('') +
+    '</div></details></div></fieldset>';
+}
+
 export async function eventEditor(content, ctx, id) {
-  if (!manager(ctx.state)) {
-    content.innerHTML = back('Calendario','#/calendario') + empty('Gestionar eventos requiere acceso de Dirección y conexión.');
+  const creating = id === 'nuevo';
+  if (ctx.state.offline || !(creating ? canCreateEvents(ctx.state.member.role) : manager(ctx.state))) {
+    content.innerHTML = back('Calendario','#/calendario') + empty('Gestionar eventos requiere permisos y conexión.');
     return;
   }
-  const creating = id === 'nuevo';
   const href = creating ? '#/calendario' : eventRoute(id);
   const previous = back(creating ? 'Calendario' : 'Evento',href);
+  content.innerHTML = previous + header(creating ? 'Nuevo evento' : 'Editar evento') + '<p role="status">Cargando…</p>';
+  const audience = creating ? await ctx.api('/events/audience') : null;
   let detail;
   if (!creating) {
-    content.innerHTML = previous + header('Editar evento') + '<p role="status">Cargando…</p>';
     detail = await ctx.api('/events/' + id);
     if (detail.event.cancelled) {
       content.innerHTML = previous + empty('El evento está cancelado.');
@@ -229,7 +259,7 @@ export async function eventEditor(content, ctx, id) {
     '<label>Tipo<select name="type">' + options(Object.fromEntries(eventTypes.map(type => [type,type])),event.type) + '</select></label>' +
     '<label class="choice event-roll-call"><input type="checkbox" name="roll_call"' +
     ((creating || event.roll_call) ? ' checked' : '') + '><span><strong>Pasar lista</strong>' +
-    '<span class="muted">Dirección podrá registrar la presencia de todos los miembros activos al comenzar el evento.</span></span></label>' +
+    '<span class="muted">Permite registrar la presencia de los convocados al comenzar el evento.</span></span></label>' +
     '<div class="field-grid">' +
     field('starts','Inicio','required type="datetime-local"',event.starts && localMinute(event.starts)) +
     field('ends','Fin aproximado','required type="datetime-local"',event.ends && localMinute(event.ends)) + '</div>' +
@@ -237,11 +267,12 @@ export async function eventEditor(content, ctx, id) {
     field('town','Localidad','maxlength="120"',event.town) + '</div>' +
     field('meeting','Punto de encuentro','maxlength="200"',event.meeting) +
     area('description','Descripción','maxlength="3000"',event.description) +
+    (audience ? audienceFields(audience.members) : '') +
     '<label class="choice"><input type="checkbox" name="reminder"' + (event.reminder_minutes != null ? ' checked' : '') +
     '><span>Enviar recordatorio en Avisos</span></label>' +
     '<div id="reminder-minutes">' + field('minutes','Minutos de antelación','type="number" min="1" max="10080" required',event.reminder_minutes ?? 120) +
     '</div>' + errorRegion + button('Guardar evento') + '</form><div class="stack">' +
-    (creating ? '<section class="card"><h2>Documentos</h2><p class="muted">Guarda el evento para adjuntar documentos en PDF.</p></section>' :
+    (creating ? (manager(ctx.state) ? '<section class="card"><h2>Documentos</h2><p class="muted">Guarda el evento para adjuntar documentos en PDF.</p></section>' : '') :
       '<section class="card stack"><h2>Documentos</h2>' +
       (detail.attachments.length ? '<div class="row-list">' + detail.attachments.map(file =>
         row(file.name,'PDF','/api/files/' + file.id,'file')).join('') + '</div>' : '') +
@@ -251,6 +282,8 @@ export async function eventEditor(content, ctx, id) {
       '<form id="cancel">' + errorRegion + button('Cancelar evento','secondary') + '</form></section>') + '</div></div>';
   const form = content.querySelector('#event-form');
   if (creating) {
+    const audienceMode = form.elements.audience_mode;
+    audienceMode.onchange = () => { form.querySelector('#event-audience').hidden = audienceMode.value === 'all'; };
     const rollCall = form.elements.roll_call;
     const useDefault = () => { if (!rollCall.dataset.changed) rollCall.checked = form.elements.type.value === 'Ensayo'; };
     rollCall.onchange = () => { rollCall.dataset.changed = 'true'; };
@@ -264,9 +297,14 @@ export async function eventEditor(content, ctx, id) {
   };
   form.elements.reminder.onchange = toggleReminder;
   toggleReminder();
-  bindForm(form, async input => {
+  bindForm(form, async ({ audience_mode, ...input }) => {
+    const selected = kind => Array.from(form.querySelectorAll('[data-audience="' + kind + '"]:checked'), box => box.value);
+    const audience = audience_mode === 'selected' ? { members:selected('members'), instruments:selected('instruments') } : undefined;
+    if (audience && !audience.members.length && !audience.instruments.length) {
+      throw new Error('Selecciona al menos un miembro o un grupo de instrumentos.');
+    }
     const saved = await ctx.api(creating ? '/events' : '/events/' + id,creating ? 'POST' : 'PUT',{
-      ...input, version:event.version, roll_call:form.elements.roll_call.checked, reminder_minutes:input.reminder ? Number(input.minutes) : null,
+      ...input, audience, version:event.version, roll_call:form.elements.roll_call.checked, reminder_minutes:input.reminder ? Number(input.minutes) : null,
     });
     await ctx.refresh();
     ctx.toast('Evento guardado');
@@ -303,14 +341,21 @@ export function composeNotice(content, ctx) {
       options(Object.fromEntries(events.map(event => [event.id,event.title + ' · ' + displayTime(event.starts)])),draft.eventId) + '</select></label>' : '') +
     errorRegion + '<div class="actions">' + button('Revisar aviso') + button('Descartar borrador','quiet','type="button" id="discard-notice"') +
     '</div></form><div class="stack"><section class="card stack"><h2>Destinatarios</h2>' +
-    '<p>' + pill('Cuentas activas','accent') + '</p><p id="notice-audience" class="muted">El aviso aparecerá en la bandeja de cada destinatario.</p></section>' +
+    '<p id="notice-audience" class="muted">El aviso aparecerá en la bandeja de cada destinatario.</p></section>' +
     '<section class="card stack notice-card"><h2>Vista previa</h2><p>' + pill('Lectura pendiente','waiting') + '</p>' +
     '<strong id="notice-preview-title">Asunto del aviso</strong><p id="notice-preview-body" class="muted pre">El mensaje aparecerá aquí.</p>' +
     '<p id="notice-preview-event" class="muted" hidden></p></section></div></div>';
   const form = content.querySelector('form');
   const audience = content.querySelector('#notice-audience');
+  let allRecipients;
+  function describeAudience(event) {
+    audience.textContent = event?.restricted ? 'Recibirán el aviso los convocados con una cuenta activa.' :
+      allRecipients === undefined ? 'Recibirán el aviso todas las cuentas activas.' :
+      allRecipients + (allRecipients === 1 ? ' cuenta recibirá el aviso en su bandeja.' : ' cuentas recibirán el aviso en su bandeja.');
+  }
   ctx.api('/notices/audience').then(({total}) => {
-    audience.textContent = total + (total === 1 ? ' cuenta recibirá el aviso en su bandeja.' : ' cuentas recibirán el aviso en su bandeja.');
+    allRecipients = total;
+    describeAudience(events.find(item => item.id === form.elements.eventId?.value));
   }).catch(() => {});
   form.oninput = () => {
     const { title, message, eventId } = form.elements;
@@ -321,6 +366,7 @@ export function composeNotice(content, ctx) {
     content.querySelector('#notice-preview-body').textContent = message.value.trim() || 'El mensaje aparecerá aquí.';
     const related = content.querySelector('#notice-preview-event');
     const event = events.find(item => item.id === eventId?.value);
+    describeAudience(event);
     related.hidden = !event;
     related.textContent = event ? 'Convocatoria: ' + event.title : '';
   };

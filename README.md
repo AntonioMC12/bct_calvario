@@ -34,7 +34,7 @@ npx supabase login
 npx supabase db query --remote=vsmmpccqaywetuiyhevm --read-only "SELECT to_regnamespace('calvario') AS schema, to_regclass('calvario.schema_version') AS version_table;"
 ```
 
-Si el esquema está libre, inicialízalo con `dist/piloto/edge/schema.sql`. Si ya existe, consulta `calvario.schema_version`. Para actualizar a la versión 6, haz una copia y usa el archivo `upgrade-from-v1.sql`, `upgrade-from-v2.sql`, `upgrade-from-v3.sql`, `upgrade-from-v4.sql` o `upgrade-from-v5.sql` de `dist/piloto/edge`, según la versión instalada. Si ya está en la versión 6, pasa al despliegue de la función.
+Si el esquema está libre, inicialízalo con `dist/piloto/edge/schema.sql`. Si ya existe, consulta `calvario.schema_version`. Para actualizar a la versión 8, haz una copia y usa el archivo `upgrade-from-vN.sql` de `dist/piloto/edge`, donde N es la versión instalada (de 1 a 7). Si ya está en la versión 8, pasa al despliegue de la función.
 
 ```powershell
 npx supabase db query --remote=vsmmpccqaywetuiyhevm --file dist/piloto/edge/schema.sql --yes
@@ -54,7 +54,7 @@ npm start
 
 El servidor escucha en la interfaz local. `PORT` cambia el puerto y `CALVARIO_DB` cambia el archivo de base de datos, que por defecto es `data/calvario.sqlite`. Ejecuta `npm ci` tras clonar o actualizar las dependencias. La interfaz se sirve sin compilar.
 
-Un director puede conceder el rol de Dirección a un músico activo con cuenta desde **Gestión → Directorio → Editar ficha → Conceder rol de Dirección**, confirmando la operación. El nuevo director tendrá los mismos permisos de gestión y podrá conceder ese rol a otros.
+Dirección puede cambiar el rol de un miembro activo con cuenta desde **Gestión → Directorio → Editar ficha → Rol y permisos**. **Encargado de material** gestiona inventario, préstamos, obras y partituras. **Encargado de Voz** puede crear eventos y pasar lista. Conceder el rol de **Dirección** requiere confirmación.
 
 Para crear la primera cuenta de gestión en desarrollo, define `CALVARIO_PASSWORD` en un entorno privado y ejecuta uno de estos comandos:
 
@@ -66,6 +66,10 @@ Los músicos pueden solicitar acceso desde **Solicitar acceso** en la pantalla d
 
 En **Gestión → Material**, Dirección puede registrar cada pieza con su código, categoría y estado, prestarla a un miembro activo y registrar la devolución. El historial se conserva al archivar la pieza. Los músicos acceden a **Perfil → Mi material → Pedir material** para consultar las unidades disponibles y enviar o cancelar solicitudes. Dirección y Administración las aprueban o rechazan desde **Gestión → Material**; la aprobación registra el préstamo y descuenta la unidad disponible. En **Gestión → Catálogo musical** Dirección define los instrumentos de la banda y las voces o partes de cada uno, además de los géneros. Al solicitar acceso, se elige un instrumento y, si tiene voces configuradas, una de sus voces.
 
+## Convocatorias
+
+En **Calendario → Nuevo evento → Destinatarios** puedes convocar a toda la banda o combinar miembros individuales y grupos por instrumento. La selección se fija al guardar. Los avisos, las respuestas y la lista de presencia se dirigen a los convocados.
+
 ## Partituras
 
 Los músicos pueden ver y descargar los PDF vigentes de su instrumento y voz. **Ver** abre un visor dentro de la web, con cambio de página, zoom y ajuste de anchura; las copias guardadas se pueden leer también sin conexión. **Descargar** exporta el PDF y **Sin conexión** lo guarda en este dispositivo. En **Repertorio → Descargar mis partituras** se descarga todo su repertorio autorizado en un ZIP. **Descarga por lotes** permite seleccionar PDF concretos. Dirección tiene acceso al catálogo completo y puede cargar hasta 20 PDF por lote, con un máximo de 5 MiB por archivo.
@@ -76,7 +80,7 @@ Para reemplazar un PDF, abre la obra y elige **Subir nueva versión**. Al valida
 
 1. Crea un proyecto de pruebas. En **Connect**, copia la cadena **Session pooler** del puerto 5432. También se admite la conexión directa si tu red tiene IPv6. Sustituye el marcador de contraseña y aplica codificación URL si contiene caracteres reservados.
 2. Descarga el certificado desde **Database → Settings → SSL Configuration**. Define `CALVARIO_DATABASE_URL` y `CALVARIO_DATABASE_CA` en `.env`. Solo Node.js usa ese archivo. El servidor verifica el certificado y el nombre del servidor de Supabase.
-3. Ejecuta `npm run db:setup` y `npm run db:check`. El primer comando crea el esquema privado `calvario` o lo actualiza desde las versiones 1 y 2. Mantén ese esquema fuera de la lista de esquemas expuestos por la Data API.
+3. Ejecuta `npm run db:setup` y `npm run db:check`. El primer comando crea el esquema privado `calvario` o lo actualiza desde las versiones anteriores. Mantén ese esquema fuera de la lista de esquemas expuestos por la Data API.
 4. Si partes de cero, crea una cuenta de gestión con `npm run account` como se indica arriba. Si quieres conservar datos, importa primero la copia SQLite.
 5. Arranca con `npm start`. La consola debe indicar **Supabase PostgreSQL**. `npm run demo` sigue usando SQLite y sus cuentas ficticias.
 
@@ -84,7 +88,7 @@ Firebase sigue verificando el acceso con Google. Node.js aplica los permisos, si
 
 ### Migrar una base SQLite existente
 
-Detén la instancia que escribe en SQLite durante el cambio o utiliza una copia coherente del archivo de esquema 3, 4, 5 o 6. Prepara primero un destino vacío con `npm run db:setup`, y luego ejecuta:
+Detén la instancia que escribe en SQLite durante el cambio o utiliza una copia coherente del archivo de esquema 3 a 10. Prepara primero un destino vacío con `npm run db:setup`, y luego ejecuta:
 
 ```sh
 npm run db:import -- data/copias/antes-supabase.sqlite

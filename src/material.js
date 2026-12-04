@@ -1,6 +1,6 @@
 import { actionLink, back, bindForm, button, displayTime, empty, errorRegion, esc, field, header, icon, normalize,
   options, pill, sectionTitle, area } from './ui.js';
-import { canManage } from './roles.js';
+import { canManageMaterial } from './roles.js';
 
 const root = '#/gestion/material';
 const conditions = { usable:'En buen estado', repair:'En reparación', unusable:'Fuera de servicio' };
@@ -17,8 +17,8 @@ function availability(item, loan, available = 0) {
 
 export async function materialPage(content, ctx, id) {
   const previous = back('Gestión','#/gestion');
-  if (ctx.state.offline || !canManage(ctx.state.member.role)) {
-    content.innerHTML = previous + empty('Gestionar material requiere acceso de Dirección y conexión.');
+  if (ctx.state.offline || !canManageMaterial(ctx.state.member.role)) {
+    content.innerHTML = previous + empty('Gestionar material requiere permisos y conexión.');
     return;
   }
   content.innerHTML = previous + header('Material') + '<p role="status">Cargando…</p>';

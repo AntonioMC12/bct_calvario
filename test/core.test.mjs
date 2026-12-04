@@ -743,3 +743,84 @@ test('el borrado respeta préstamos pendientes y limpia historial, avisos y form
   assert.deepEqual(JSON.parse((await db.prepare('SELECT positions FROM formations WHERE event_id = ?').get(eventId)).positions),[null]);
   assert.equal((await db.prepare('SELECT count(*) AS total FROM material_loans WHERE member_id = ?').get(id)).total,0);
 });
+
+test('Dirección asigna encargados y las convocatorias aplican sus destinatarios en todos los flujos', async () => {
+  const hash = await hashPassword(secret);
+  const createMember = db.prepare(`
+    INSERT INTO members(id,email,password,name,instrument,voice,status,created_at)
+    VALUES (?, ?, ?, ?, ?, '', 'active', ?)
+  `);
+  const leadId = randomUUID();
+  const materialId = randomUUID();
+  const individualId = randomUUID();
+  const groupId = randomUUID();
+  for (const [id,email,instrument] of [
+    [leadId,'voz','Caja'], [materialId,'material','Tuba'], [individualId,'individual','Caja'], [groupId,'grupo','Corneta'],
+  ]) {
+    await createMember.run(id,email+'@test.invalid',hash,email,instrument,new Date().toISOString());
+  }
+  const [lead,material,individual,groupMember] = Array.from({ length:4 }, client);
+  for (const [email,send] of [['voz',lead],['material',material],['individual',individual],['grupo',groupMember]]) {
+    assert.equal((await send('/login','POST',{ email:email+'@test.invalid',password:secret })).status,200);
+  }
+  const rolePath = id => '/management/members/' + id + '/role';
+  assert.equal((await lead(rolePath(leadId),'PUT',{ role:'voice_lead' })).status,403);
+  assert.equal((await director(rolePath(leadId),'PUT',{ role:'voice_lead' })).status,200);
+  assert.equal((await director(rolePath(materialId),'PUT',{ role:'material_manager' })).status,200);
+  assert.equal((await material('/management')).status,403);
+  assert.equal((await material('/material')).status,200);
+  assert.equal((await material('/material','POST',{ code:'ENC-01',name:'Atril',category:'Accesorios',condition:'usable' })).status,201);
+  assert.equal((await material('/works','POST',{ title:'Obra de encargado',authors:'Autoría',genre:'Marcha' })).status,201);
+  assert.equal((await material('/events','POST',future)).status,403);
+  assert.equal((await lead('/material')).status,403);
+  assert.equal((await lead('/management')).status,403);
+  assert.equal((await lead('/works','POST',{ title:'Obra no permitida' })).status,403);
+  assert.equal((await musician('/events/audience')).status,403);
+  const picker = await lead('/events/audience');
+  assert.equal(picker.status,200);
+  assert.ok(picker.data.members.some(member => member.id === individualId && member.instrument === 'Caja'));
+  assert.ok(picker.data.members.every(member => !Object.hasOwn(member,'email')));
+  for (const audience of [{ members:[],instruments:[] },{ members:['inexistente'],instruments:[] }]) {
+    assert.equal((await lead('/events','POST',{ ...future,audience })).status,422);
+  }
+  const audience = { members:[groupId,individualId],instruments:['Corneta'] };
+  const saved = await lead('/events','POST',{ ...future,audience,roll_call:true,reminder_minutes:2880 });
+  assert.equal(saved.status,201,JSON.stringify(saved.data));
+  const id = saved.data.id;
+  const path = '/events/' + id;
+  assert.equal((await lead(path)).data.event.invited,0);
+  assert.equal((await lead(path,'PUT',future)).status,403);
+  assert.equal((await lead(path+'/cancel','POST',{ version:saved.data.version })).status,403);
+  assert.equal((await lead(path+'/intention/'+groupId,'PUT',{ value:'yes',version:0 })).status,403);
+  assert.equal((await material(path)).status,404);
+  assert.equal((await material(path+'/calendar')).status,404);
+  assert.equal((await material(path+'/intention','PUT',{ value:'yes',version:0 })).status,404);
+  assert.equal((await groupMember(path+'/intention','PUT',{ value:'yes',version:0 })).status,200);
+  const before = await individual(path);
+  assert.equal(before.status,200);
+  assert.equal(before.data.roster.filter(member => member.id === groupId).length,1);
+  assert.ok(!before.data.roster.some(member => member.id === materialId || member.id === leadId));
+  const file = await director(path+'/attachments','POST',{ name:'convocatoria.pdf',content:samplePdf().toString('base64') });
+  assert.equal(file.status,201);
+  assert.equal((await material('/files/'+file.data.id)).status,404);
+  assert.equal((await individual('/files/'+file.data.id)).status,200);
+  const excluded = (await material('/dashboard')).data;
+  assert.ok(!excluded.events.some(item => item.id === id));
+  assert.ok(!excluded.notices.some(item => item.event_id === id));
+  const called = (await groupMember('/dashboard')).data.notices.filter(item => item.event_id === id);
+  assert.deepEqual(called.map(item => item.title).sort(),['Nueva convocatoria','Recordatorio de evento']);
+  const past = await lead('/events','POST',{ ...previous,audience,roll_call:true });
+  assert.equal(past.status,201);
+  const presence = '/events/' + past.data.id + '/presence';
+  assert.equal((await material(presence,'PUT',{ rows:[] })).status,403);
+  assert.equal((await lead(presence,'PUT',{ rows:[{ id:materialId,value:'present' }] })).status,404);
+  assert.equal((await lead(presence,'PUT',{ rows:[{ id:individualId,value:'present' }] })).status,200);
+  assert.equal((await director(path+'/cancel','POST',{ version:saved.data.version })).status,200);
+  assert.ok((await individual('/dashboard')).data.notices.some(item => item.event_id === id && item.title === 'Evento cancelado'));
+  assert.ok(!(await material('/dashboard')).data.notices.some(item => item.event_id === id));
+  assert.equal((await director(rolePath(leadId),'PUT',{ role:'musician' })).status,200);
+  assert.equal((await lead('/events','POST',future)).status,403);
+  for (const memberId of [leadId,materialId,individualId,groupId]) {
+    assert.equal((await director('/management/members/'+memberId,'DELETE',{})).status,200);
+  }
+});

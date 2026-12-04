@@ -1,5 +1,11 @@
 # Seguimiento del desarrollo
 
+## 2026-12-04 · Encargados y destinatarios de eventos
+
+- DP02, RF05–RF08, RF17–RF24 y RF29–RF32. Dirección asigna los roles desde el directorio a miembros activos con cuenta. Encargado de material gestiona inventario, préstamos, obras y partituras. Encargado de Voz crea eventos y registra la presencia, incluida la de fichas sin cuenta.
+- RF09–RF15 y RF17–RF24. Al crear un evento se puede convocar a toda la banda o combinar componentes y grupos por instrumento. Se guarda la unión de miembros activos al crear el evento. La agenda personal, la descarga de adjuntos, los avisos, las respuestas y la presencia aplican la convocatoria. Dirección conserva acceso de gestión a todos los eventos y Encargado de Voz puede consultar los que crea o requieren lista.
+- Verificación local con 39 pruebas generales y 33 de PostgreSQL, incluidas las migraciones, permisos y convocatorias dirigidas. Recorrido de Chrome móvil para asignar roles, crear una convocatoria combinada, pasar lista y abrir material y repertorio. SQLite v10, PostgreSQL v8 y caché PWA v43. Piloto publicado en GitHub Pages (70b1739) y Supabase. Se comprobó la versión 8 del esquema, la salud de la API, el acceso autenticado exigido por el selector y los recursos de la web pública.
+
 ## 2026-12-03 · Acciones de cuenta en una fila
 
 - RF05–RF08 y CP01. Actualizar datos y Cerrar sesión se distribuyen en dos columnas iguales, con controles de al menos 44 px. Se acorta la etiqueta de salida manteniendo el mismo comportamiento. Caché PWA v42.
