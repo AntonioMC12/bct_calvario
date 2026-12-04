@@ -1,5 +1,5 @@
 import { backend } from './connection.js';
-import { canManage } from './roles.js';
+import { canManageMaterial } from './roles.js';
 import { samePart } from './parts.js';
 
 const prefix = 'calvario:v1:';
@@ -34,7 +34,7 @@ export function getLocal() {
 
 function offlineWorks(works, member) {
   return works.map(work => ({ ...work, scores:work.scores.filter(file =>
-    file.approved && !file.archived && (canManage(member.role) || samePart(file,member))) })).filter(work => work.scores.length);
+    file.approved && !file.archived && (canManageMaterial(member.role) || samePart(file,member))) })).filter(work => work.scores.length);
 }
 
 function write(key, value) {

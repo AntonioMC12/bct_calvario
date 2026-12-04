@@ -3,13 +3,13 @@ import { actionLink, back, bindForm, button, empty, errorRegion, esc, field, hea
 import { downloadPdf, downloadScores, removePdf, savePdf } from './storage.js';
 import { showPdfViewer } from './pdf-viewer.js';
 import { pdfContent } from './management.js';
-import { canManage } from './roles.js';
+import { canManageMaterial } from './roles.js';
 import { optionLists } from './part-options.js';
 
 let scope = 'all';
 let query = '';
 let genre = '';
-const canManageScores = state => !state.offline && canManage(state.member.role);
+const canManageScores = state => !state.offline && canManageMaterial(state.member.role);
 const comparePart = new Intl.Collator('es',{ numeric:true, sensitivity:'base' }).compare;
 const byScorePart = (a,b) => comparePart(a.instrument,b.instrument) || comparePart(a.voice,b.voice) || comparePart(a.name,b.name);
 
@@ -20,7 +20,7 @@ export function repertoire(content, ctx, id, action) {
   if (id === 'reemplazo') return replacement(content,ctx,action);
   if (id) return workPage(content,ctx,id);
   const { state } = ctx;
-  const management = canManage(state.member.role);
+  const management = canManageMaterial(state.member.role);
   const currentScope = () => management ? scope : 'mine';
   const genres = [...new Set(state.data.works.map(work => work.genre).filter(Boolean))].sort((a,b) => a.localeCompare(b,'es'));
   if (!genres.includes(genre)) genre = '';
@@ -228,7 +228,7 @@ function workPage(content,ctx,id) {
     content.innerHTML = previous + empty('Obra no encontrada.');
     return;
   }
-  const manager = canManage(state.member.role);
+  const manager = canManageMaterial(state.member.role);
   const current = work.scores.filter(file => manager ? !file.archived : matchesScore(file,state.member)).sort(byScorePart);
   const archived = manager ? work.scores.filter(file => file.archived).sort(byScorePart) : [];
   const expanded = new Set([...content.querySelectorAll('.score-disclosure[open]')].map(item => item.dataset.score));
@@ -328,7 +328,7 @@ function archive(content,ctx) {
   const { state } = ctx;
   const previous = back('Repertorio','#/repertorio');
   if (!canManageScores(state)) {
-    content.innerHTML = previous + empty('Cargar partituras requiere acceso de Dirección y conexión.');
+    content.innerHTML = previous + empty('Cargar partituras requiere permisos y conexión.');
     return;
   }
   const works = Object.fromEntries(state.data.works.map(work => [work.id,work.title]));

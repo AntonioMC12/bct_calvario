@@ -1,11 +1,12 @@
 import { area, attendanceBadge, back, bindForm, button, dateOnly, dayKey, displayHour, displayTime, empty, errorRegion, esc, eventCard, field, fullDate,
   header, icon, instrument, intention, normalize, options, otherIntention, pill, presence, row, sectionTitle, segment, timeRange } from './ui.js';
-import { canManage } from './roles.js';
+import { canManage, canCreateEvents, canTakeAttendance } from './roles.js';
 
 const today = () => dayKey(new Date());
 let selected = today();
 let mode = 'month';
 const manager = state => !state.offline && canManage(state.member.role);
+const rollManager = state => !state.offline && canTakeAttendance(state.member.role);
 const eventHref = id => '#/calendario/' + id;
 
 function changeMonth(direction) {
@@ -53,7 +54,7 @@ export function calendar(content, ctx, focus) {
     (past.length ? '<div class="schedule-group">' + sectionTitle('Pasados y cancelados') + cards(past) + '</div>' : '') :
       empty('No hay eventos este mes.'));
   content.innerHTML = '<div class="calendar-view">' + header('Calendario','',
-    manager(state) ? '<a class="button primary" href="#/calendario/nuevo">' + icon('plus') + 'Nuevo evento</a>' : '') +
+    !state.offline && canCreateEvents(state.member.role) ? '<a class="button primary" href="#/calendario/nuevo">' + icon('plus') + 'Nuevo evento</a>' : '') +
     segment('Vista de calendario',[['month','Mes','grid'],['list','Lista','list']],mode) +
     '<div class="calendar-layout' + (mode === 'list' ? ' calendar-list' : '') + '"><section class="card calendar-card">' +
     '<div class="calendar-head"><div class="month-controls"><button type="button" id="previous" aria-label="Mes anterior">' + icon('left') +
@@ -97,17 +98,21 @@ export async function eventPage(content, ctx, id, action) {
   }
   const open = !event.cancelled && Date.parse(event.starts) > Date.now();
 
-  if (action === 'responder') return respond(content,ctx,event,open);
+  if (action === 'responder') {
+    if (event.invited !== 0) return respond(content,ctx,event,open);
+    content.innerHTML = back('Evento',href) + empty('No estás convocado a este evento.');
+    return;
+  }
   if (action === 'asistentes' || action === 'pasar-lista' || action === 'corregir') {
     const titles = { asistentes:'Asistentes', 'pasar-lista':'Pasar lista', corregir:'Corregir intención' };
     content.innerHTML = back('Evento',href) + header(titles[action],event.title);
     if (!detail) {
       content.insertAdjacentHTML('beforeend',empty('Necesitas conexión para consultar la lista.'));
     } else if (action === 'asistentes') {
-      attendees(content, detail.roster, manager(state));
+      attendees(content, detail.roster, rollManager(state));
     } else if (action === 'corregir' && manager(state)) {
       corrections(content,ctx,event,detail.roster.filter(member => member.active && member.id !== state.member.id));
-    } else if (action === 'pasar-lista' && manager(state)) {
+    } else if (action === 'pasar-lista' && rollManager(state)) {
       if (event.cancelled || !event.roll_call) {
         content.insertAdjacentHTML('beforeend',empty(event.cancelled ?
           'La convocatoria está cancelada.' : 'La lista de presencia se activa al editar este evento.'));
@@ -129,14 +134,14 @@ export async function eventPage(content, ctx, id, action) {
   const map = encodeURIComponent([event.location,event.town].filter(Boolean).join(', '));
   const responses = (counts.yes ?? 0) + ' asistirán · ' + (counts.no ?? 0) + ' no asistirán · ' + (counts.unset ?? 0) + ' sin confirmar';
   const canEdit = manager(state) && !event.cancelled;
-  const rollAction = !event.roll_call ? '' : open ?
+  const rollAction = !rollManager(state) || event.cancelled || !event.roll_call ? '' : open ?
     '<div class="event-roll-status">' + icon('clock') + '<div><strong>Pasar lista</strong>' +
     '<p>Se abre a las <time datetime="' + esc(event.starts) + '">' + displayHour(event.starts) + '</time></p></div></div>' :
     '<a class="button primary" href="' + href + '/pasar-lista">' + icon('clipboard') + 'Pasar lista</a>';
   content.innerHTML = '<div class="event-view">' + prev + '<div class="event-layout">' +
     '<section class="card stack event-overview">' + header(event.title, '', '', event.type) +
-    (canEdit ? '<div class="event-management" role="group" aria-label="Gestión del evento">' + rollAction +
-      '<a class="button secondary" href="' + href + '/editar">' + icon('pencil') + 'Editar</a></div>' : '') +
+    (canEdit || rollAction ? '<div class="event-management" role="group" aria-label="Gestión del evento">' + rollAction +
+      (canEdit ? '<a class="button secondary" href="' + href + '/editar">' + icon('pencil') + 'Editar</a>' : '') + '</div>' : '') +
     (event.cancelled ? '<div class="callout"><strong>Evento cancelado</strong><p>La convocatoria se conserva en el historial.</p></div>' : '') +
     (event.description ? '<p class="pre">' + esc(event.description) + '</p>' : '') +
     '<div class="event-facts"><div class="info-line"><span class="tile">' + icon('clock') + '</span><div><strong>' + fullDate(event.starts) +
@@ -162,9 +167,9 @@ export async function eventPage(content, ctx, id, action) {
       (pending.error ? '<p>' + esc(pending.error) + '</p>' : '') +
       button('Retirar cambio local','secondary','id="discard"') + '</div>' : '') +
     (event.reason ? '<p class="muted pre">Motivo privado: ' + esc(event.reason) + '</p>' : '') +
-    '<p class="event-description muted">' + icon('clock') + (open ? 'Puedes responder hasta el inicio del evento.' :
+    '<p class="event-description muted">' + icon('clock') + (event.invited === 0 ? 'No estás convocado a este evento.' : open ? 'Puedes responder hasta el inicio del evento.' :
       'Las respuestas están cerradas para este evento.') + '</p>' +
-    (open ? '<a class="button primary event-action" href="' + href + '/responder"><span>' + icon('clipboard') +
+    (open && event.invited !== 0 ? '<a class="button primary event-action" href="' + href + '/responder"><span>' + icon('clipboard') +
       'Responder asistencia</span>' + icon('arrow') + '</a>' : '') +
     '</section>' + (detail ? '<div class="row-list event-links">' +
     row('Asistentes',responses,href + '/asistentes','users') +

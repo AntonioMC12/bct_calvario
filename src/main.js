@@ -4,7 +4,7 @@ import { cacheDashboard, clearLocalSignout, clearPrivate, getLocal, localSignout
 import { calendar, eventPage } from './events.js';
 import { repertoire, downloads } from './repertoire.js';
 import { attendanceReportPage } from './report.js';
-import { management, managementTools, eventEditor, formationEditor, composeNotice } from './management.js';
+import { management, managementTools, hasManagementTools, eventEditor, formationEditor, composeNotice } from './management.js';
 import { materialPage, myMaterialPage } from './material.js';
 import { catalogPage } from './part-options.js';
 import { access, mailRoutes } from './access.js';
@@ -256,7 +256,7 @@ async function signIn(requesting, input) {
 function home(data) {
   const upcoming = data.events.filter(event => !event.cancelled && Date.parse(event.starts) > Date.now());
   const [next] = upcoming;
-  const rehearsal = upcoming.find(event => event.type === 'Ensayo');
+  const rehearsal = upcoming.find(event => event.type === 'Ensayo' && event.invited !== 0);
   const unread = data.notices.filter(item => !item.read_at);
   const memberPart = instrument(data.member);
   const personal = data.works.flatMap(work => work.scores.filter(file => matchesScore(file, data.member))
@@ -358,7 +358,8 @@ function bindNotices(content, id) {
 
 function profile(content, mode) {
   const member = state.member;
-  const history = state.data.events.filter(event => Date.parse(event.starts) <= Date.now() || event.cancelled).reverse();
+  const history = state.data.events.filter(event => event.invited !== 0 &&
+    (Date.parse(event.starts) <= Date.now() || event.cancelled)).reverse();
   if (mode === 'historial') {
     content.innerHTML = back('Perfil','#/perfil') + header('Mi historial','Intención y presencia por evento') +
       (history.length ? '<div class="stack">' + history.map(event => '<article class="card history">' +
@@ -415,7 +416,7 @@ function profile(content, mode) {
     (state.google ? row('Acceso con Google',member.google_linked ? 'Cuenta vinculada' : 'Vincular cuenta','#/perfil/google','perfil') : '') +
     '<div class="row actions account-actions">' + button('Actualizar datos','quiet','id="retry"') +
     '<button class="button quiet signout" id="signout">' + icon('exit') + 'Cerrar sesión</button></div></div></section>' +
-    (!state.offline && canManage(member.role) ? '<section>' + sectionTitle('Herramientas de gestión','', 'gestion') + managementTools() + '</section>' : '') +
+    (hasManagementTools(state) ? '<section>' + sectionTitle('Herramientas de gestión','', 'gestion') + managementTools(member) + '</section>' : '') +
     '</div></div>';
   content.querySelector('#retry').addEventListener('click', bootstrap);
   content.querySelector('#signout').addEventListener('click', () => logout().catch(error => toast(error.message)));
@@ -463,7 +464,7 @@ async function render() {
   const brand = '<a class="brand" href="#/inicio">' + emblem + 'Calvario</a>';
   shell.innerHTML = '<a class="skip" href="#content">Saltar al contenido</a><div class="layout"><aside class="rail">' +
     brand + '<nav aria-label="Navegación principal">' + nav +
-    (!state.offline && canManage(state.member.role) ? '<a href="#/gestion"' + (route === 'gestion' ? ' aria-current="page"' : '') +
+    (hasManagementTools(state) ? '<a href="#/gestion"' + (route === 'gestion' ? ' aria-current="page"' : '') +
     '>' + icon('gestion') + '<span>Gestión</span></a>' : '') +
     '</nav><a class="rail-footer" href="#/perfil"><span class="avatar">' + initials(state.member.name) + '</span>' +
     '<span class="rail-person"><strong>' + esc(state.member.name) + '</strong><span>' + esc(role[state.member.role]) + '</span></span></a>' +

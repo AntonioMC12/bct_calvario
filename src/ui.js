@@ -53,7 +53,7 @@ export const icon = name => '<svg class="icon" aria-hidden="true" focusable="fal
 export const intention = { yes: 'Asistiré', no: 'No asistiré', unset: 'Sin confirmar' };
 export const otherIntention = { yes: 'Asistirá', no: 'No asistirá', unset: 'Sin confirmar' };
 export const presence = { present: 'Presente', absent: 'No presente', unset: 'Sin registrar' };
-export const role = { musician: 'Músico', director: 'Dirección' };
+export const role = { musician: 'Músico', director: 'Dirección', material_manager: 'Encargado de material', voice_lead: 'Encargado de Voz' };
 export const instrument = member => [member.instrument, member.voice].filter(Boolean).map(esc).join(' · ');
 export const matchesScore = (file, member) => file.approved && !file.archived && samePart(file,member);
 export const initials = name => name.trim().split(/\s+/).slice(0,2).map(word => esc(word[0]?.toUpperCase())).join('');
@@ -132,9 +132,10 @@ export function attendanceBadge(value) {
 }
 
 export function eventCard(event, pending, { featured = false, quick = false } = {}) {
+  quick = quick && event.invited !== 0;
   const location = [event.location,event.town].filter(Boolean).join(' · ');
   const selected = pending && !pending.error ? pending.value : event.intention;
-  const status = event.cancelled ? pill('Evento cancelado', 'accent') : attendanceBadge(selected);
+  const status = event.cancelled ? pill('Evento cancelado', 'accent') : event.invited === 0 ? pill('Sin convocatoria personal') : attendanceBadge(selected);
   const options = [['yes','check-ring'],['no','cross-ring']];
   return '<article class="card event-card' + (featured ? ' event-featured' : '') + '"><div class="event-labels">' +
     pill(event.type,'event-kind' + (!featured ? event.type === 'Ensayo' ? ' waiting' : ' accent' : '')) + status + '</div>' +
