@@ -30,6 +30,9 @@ const paths = {
   inbox: '<rect x="3" y="4" width="18" height="16" rx="3"/><path d="M3 13h5l2 3h4l2-3h5"/>',
   announce: '<path d="M3 9h5l8-4v14l-8-4H3zM7 15l1.8 5H11m8-12 2-2m-2 6h3m-3 4 2 2"/>',
   download: '<path d="M12 3v12m-4-4 4 4 4-4M4 16v3a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-3"/>',
+  expand: '<path d="M4 9V4h5m6 0h5v5m0 6v5h-5m-6 0H4v-5"/>',
+  play: '<path d="m9 5 11 7-11 7z"/>',
+  collapse: '<path d="M4 9h5V4m6 0v5h5m0 6h-5v5m-6 0v-5H4"/>',
   box: '<path d="M3 7h18v13a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1zM3 7l2-4h14l2 4m-12 5h6"/>',
   folder: '<path d="M3 7a2 2 0 0 1 2-2h5l2 2h7a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2zM3 10h18"/>',
   compass: '<path d="m3 11 18-8-8 18-2-8z"/>',
@@ -54,7 +57,8 @@ export const intention = { yes: 'Asistiré', no: 'No asistiré', unset: 'Sin con
 export const otherIntention = { yes: 'Asistirá', no: 'No asistirá', unset: 'Sin confirmar' };
 export const presence = { present: 'Presente', absent: 'No presente', unset: 'Sin registrar' };
 export { role } from './roles.js';
-export const instrument = member => [member.instrument, member.voice].filter(Boolean).map(esc).join(' · ');
+export const instrument = member => [member.instrument, [member.voice,member.secondary_voice].filter(Boolean).join(' / ')]
+  .filter(Boolean).map(esc).join(' · ');
 export const matchesScore = (file, member) => file.approved && !file.archived && samePart(file,member);
 export const initials = name => name.trim().split(/\s+/).slice(0,2).map(word => esc(word[0]?.toUpperCase())).join('');
 

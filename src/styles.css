@@ -203,6 +203,12 @@ svg { display: block; }
 .event-attendance .event-description { display: flex; align-items: flex-start; gap: .55rem; }
 .event-attendance .event-action > span { display: flex; align-items: center; gap: .5rem; }
 .event-documents > .muted:last-child { text-align: center; }
+.event-repertoire { display: grid; gap: .85rem; margin: 0; padding-inline-start: 1.4rem; }
+.event-repertoire li + li { border-top: 1px solid var(--line); padding-top: .85rem; }
+.recording-actions { display: flex; flex-wrap: wrap; align-items: flex-start; gap: .55rem; }
+.recording-player audio { width: min(100%, 20rem); }
+.recording-player:has(audio:not([hidden])) { flex: 1 1 100%; }
+.repertoire-picker { max-height: 18rem; overflow: auto; }
 .event-side { gap: inherit; }
 .queue { margin-top: .75rem; }
 .queue .button { margin-top: .5rem; }
@@ -811,7 +817,8 @@ dialog .actions { justify-content: flex-end; }
 .score-primary-actions .button:hover { background: var(--soft-red); color: var(--link); }
 .score-primary-actions .button:focus-visible { outline-offset: -3px; }
 .pdf-viewer { width: min(1100px,calc(100vw - 2rem)); height: calc(100dvh - 2rem); max-height: none; padding: 0; overflow: hidden; }
-.pdf-viewer[open] { display: flex; flex-direction: column; }
+.pdf-viewer.expanded { width: 100vw; height: 100dvh; max-width: none; margin: 0; border: 0; border-radius: 0; }
+.pdf-viewer-frame { display: flex; flex-direction: column; height: 100%; background: var(--surface); }
 .pdf-viewer-head { display: flex; justify-content: space-between; align-items: center; gap: .75rem; padding: .8rem 1rem; border-bottom: 1px solid var(--line); }
 .pdf-viewer-head > div { min-width: 0; overflow-wrap: anywhere; }
 .pdf-viewer-head h2 { font-size: 1rem; }
@@ -827,8 +834,8 @@ dialog .actions { justify-content: flex-end; }
   .pdf-viewer-head { padding: .65rem; }
   .pdf-toolbar { gap: .25rem; }
   .pdf-toolbar .button { min-width: 36px; }
-  .pdf-toolbar [data-download] span { display: none; }
-  .pdf-toolbar [data-download] { min-width: 40px; }
+  .pdf-toolbar :is([data-download],[data-fullscreen]) span { display: none; }
+  .pdf-toolbar :is([data-download],[data-fullscreen]) { min-width: 40px; }
 }
 
 .material-detail-view > .page-head, .material-detail-view .section-head { margin: 0; }

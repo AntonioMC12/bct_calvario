@@ -35,7 +35,8 @@ export function getLocal() {
 
 function offlineWorks(works, member) {
   return works.map(work => ({ ...work, scores:work.scores.filter(file =>
-    file.approved && !file.archived && (canManageRepertoire(member.role) || samePart(file,member))) })).filter(work => work.scores.length);
+    file.approved && !file.archived && (canManageRepertoire(member.role) || samePart(file,member))) }))
+    .filter(work => work.scores.length || work.audio_name || work.youtube);
 }
 
 function write(key, value) {

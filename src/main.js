@@ -3,6 +3,7 @@ import { actionLink, back, bindForm, button, displayTime, empty, errorRegion, es
 import { cacheDashboard, clearLocalSignout, clearPrivate, getLocal, localSignoutPending, markLocalSignout, savePending, savedFiles } from './storage.js';
 import { calendar, eventPage } from './events.js';
 import { repertoire, downloads } from './repertoire.js';
+import { stopRecording } from './recordings.js';
 import { attendanceReportPage } from './report.js';
 import { management, managementTools, hasManagementTools, eventEditor, formationEditor, composeNotice } from './management.js';
 import { materialPage, myMaterialPage } from './material.js';
@@ -446,6 +447,7 @@ function updateNoticeCount() {
 }
 
 async function render() {
+  stopRecording();
   const token = ++rendering;
   const [rawRoute, id, action] = location.hash.replace(/^#\/?/,'').split('/');
   const route = rawRoute || 'inicio';

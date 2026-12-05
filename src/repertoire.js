@@ -2,6 +2,7 @@ import { actionLink, back, bindForm, button, empty, errorRegion, esc, field, hea
   options, pill, row, sectionTitle, segment } from './ui.js';
 import { downloadPdf, downloadScores, removePdf, savePdf } from './storage.js';
 import { showPdfViewer } from './pdf-viewer.js';
+import { bindRecordings, encodeRecording, recordingControls } from './recordings.js';
 import { pdfContent } from './management.js';
 import { canManageRepertoire } from './roles.js';
 import { optionLists } from './part-options.js';
@@ -33,7 +34,7 @@ export function repertoire(content, ctx, id, action) {
       'Descargar mis partituras</button>' : '') + actionLink('Descarga por lotes','#/repertorio/descarga','download') : '';
   const tools = uploadTools || downloadTools ? '<div class="catalog-actions">' + uploadTools +
     (downloadTools ? '<div class="actions">' + downloadTools + '</div>' : '') + '</div>' : '';
-  content.innerHTML = header('Repertorio',management ? 'Partituras de la banda' : 'Partituras para tu instrumento y voz') + tools +
+  content.innerHTML = header('Repertorio',management ? 'Partituras y grabaciones de la banda' : 'Partituras de tu atril y grabaciones') + tools +
     '<div class="stack catalog-panel"><div class="card catalog-filters"><div class="search-field">' + icon('search') +
     '<label><span class="sr-only">Buscar por título, autoría o género</span><input type="search" name="query" autocomplete="off" ' +
     'placeholder="Buscar partituras" value="' + esc(query) + '"></label></div>' +
@@ -51,7 +52,7 @@ export function repertoire(content, ctx, id, action) {
     .map(work => ({ ...work, scores:work.scores.filter(file => currentScope() === 'all' ?
       !file.archived && (file.approved || canManageScores(state)) : matchesScore(file,state.member))
       .sort(byScorePart) }))
-    .filter(work => work.scores.length);
+    .filter(work => work.scores.length || work.audio_name || work.youtube || (canManageScores(state) && currentScope() === 'all'));
 
   function show() {
     const works = visible();
@@ -67,7 +68,9 @@ export function repertoire(content, ctx, id, action) {
       '><summary class="catalog-work-summary"><span class="tile">' + icon('repertorio') + '</span>' +
       '<span class="catalog-work-heading"><strong>' + esc(work.title) + '</strong><span class="muted">' +
       [work.authors,work.genre].filter(Boolean).map(esc).join(' · ') + '</span></span>' +
-      '<span class="catalog-work-count">' + work.scores.length + (work.scores.length === 1 ? ' partitura' : ' partituras') +
+      '<span class="catalog-work-count">' + (work.scores.length ?
+        work.scores.length + (work.scores.length === 1 ? ' partitura' : ' partituras') :
+        work.audio_name || work.youtube ? 'Grabación' : 'Sin partituras') +
       icon('right') + '</span></summary><div class="catalog-work-files">' + work.scores.map(file => scoreRow(file,ctx)).join('') + '</div>' +
       actionLink('Ver obra','#/repertorio/' + work.id) + '</details>').join('') :
       empty(query || genre ? 'No hay obras que coincidan con la búsqueda.' :
@@ -258,7 +261,17 @@ function workPage(content,ctx,id) {
   const current = work.scores.filter(file => manager ? !file.archived : matchesScore(file,state.member)).sort(byScorePart);
   const archived = manager ? work.scores.filter(file => file.archived).sort(byScorePart) : [];
   const expanded = new Set([...content.querySelectorAll('.score-disclosure[open]')].map(item => item.dataset.score));
+  const recordings = recordingControls(work,state.offline);
+  const editRecording = canManageScores(state) ? '<form id="work-recording" class="stack">' +
+    '<label>' + (work.audio_name ? 'Sustituir audio' : 'Subir audio') + '<input type="file" name="audio" ' +
+    'accept=".mp3,.m4a,.wav,audio/mpeg,audio/mp4,audio/wav"></label><p class="muted">MP3, M4A o WAV · Hasta 12 MB</p>' +
+    (work.audio_name ? '<p class="muted">' + esc(work.audio_name) + '</p><label class="choice">' +
+      '<input type="checkbox" name="removeAudio"><span>Retirar el audio</span></label>' : '') +
+    field('youtube','Enlace de YouTube','type="url" maxlength="2048" placeholder="https://youtu.be/…" ',work.youtube) +
+    errorRegion + '<div class="actions">' + button('Guardar grabación','secondary') + '</div></form>' : '';
   content.innerHTML = previous + header(work.title,[work.authors,work.genre].filter(Boolean).join(' · ')) +
+    (recordings || editRecording ? '<section class="card stack"><h2>Grabación de la marcha</h2>' +
+      recordings + editRecording + '</section>' : '') +
     '<section>' + sectionTitle('Partituras','', '',pill(current.length)) + (current.length ? '<div class="row-list">' +
       current.map(file => scoreDisclosure(file,state,expanded.has(file.id),
         canManageScores(state) && file.approved && !current.some(item => item.replaces_id === file.id))).join('') + '</div>' :
@@ -266,6 +279,17 @@ function workPage(content,ctx,id) {
       '<section>' + sectionTitle('Versiones anteriores') + '<div class="row-list">' + archived.map(file =>
         scoreDisclosure(file,state,expanded.has(file.id),false)).join('') + '</div></section>' : '');
   bindScores(content,ctx,[...current,...archived],() => workPage(content,ctx,id));
+  bindRecordings(content,ctx);
+  const recordingForm = content.querySelector('#work-recording');
+  if (recordingForm) bindForm(recordingForm,async ({audio,youtube}) => {
+    const removeAudio = Boolean(recordingForm.elements.removeAudio?.checked);
+    if (removeAudio && audio?.size) throw new Error('Elige entre sustituir el audio o retirarlo.');
+    const file = audio?.size ? { name:audio.name,content:await encodeRecording(audio) } : {};
+    await ctx.api('/works/' + id + '/recording','PUT',{ youtube,removeAudio,...file },90000);
+    await ctx.refresh();
+    ctx.toast('Grabación actualizada');
+    if (recordingForm.isConnected) ctx.render();
+  });
 }
 
 function replacement(content,ctx,id) {
