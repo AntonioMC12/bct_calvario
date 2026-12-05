@@ -4,13 +4,13 @@
 
 - RF09–RF15 y RF29–RF32. Los responsables de repertorio pueden subir un MP3, M4A o WAV de hasta 12 MB y guardar un enlace de YouTube por obra. El reproductor obtiene el archivo con la sesión de Calvario y libera el audio al salir de la vista. YouTube se abre desde un enlace al vídeo.
 - Quien gestiona eventos puede elegir y editar el repertorio de cada convocatoria. La ficha muestra las marchas según el orden de selección con sus grabaciones actuales. SQLite v13, PostgreSQL v11 y caché PWA v47. La importación conserva las grabaciones y comprueba su huella.
-- Verificado con `npm run check`, 41 pruebas generales y 34 de PostgreSQL. En Chrome a 390 px se comprobó la subida de un WAV, la selección de una marcha al crear un ensayo y la reproducción con una cuenta de músico. Pendiente aplicar la migración y publicar en el piloto.
+- Verificado con `npm run check`, 41 pruebas generales y 34 de PostgreSQL. En Chrome a 390 px se comprobó la subida de un WAV, la selección de una marcha al crear un ensayo y la reproducción con una cuenta de músico. Piloto publicado en GitHub Pages (`93a8fd1`) y Supabase. Se comprobó el esquema 11, el recuento de los datos existentes, la salud de la API, el acceso autenticado y los recursos de la web pública.
 
 ## 2026-12-05 · Segunda voz y visor a pantalla completa
 
 - RF05–RF08 y RF29–RF32. Director General puede asignar o retirar una segunda voz del mismo instrumento desde el directorio. Ambas voces dan acceso a sus partituras vigentes, incluidos enlaces directos, ZIP y copias guardadas. Se conserva la voz principal para agrupar la asistencia. SQLite v12, PostgreSQL v10 y caché PWA v46.
 - RF29–RF32 y RF37–RF40. El visor añade pantalla completa del navegador y usa todo el espacio de la app cuando el navegador no ofrece ese modo. Conserva la página y el zoom al cambiar de tamaño.
-- Pasaron `npm run check`, 40 pruebas generales y 33 de PostgreSQL. En Chrome se asignó una segunda voz desde el directorio, se abrió su PDF desde la cuenta de músico y se comprobó la entrada y salida de pantalla completa nativa y la alternativa a 390 px. Pendiente aplicar la migración y publicar en el piloto.
+- Pasaron `npm run check`, 40 pruebas generales y 33 de PostgreSQL. En Chrome se asignó una segunda voz desde el directorio, se abrió su PDF desde la cuenta de músico y se comprobó la entrada y salida de pantalla completa nativa y la alternativa a 390 px. Publicado en el piloto junto con las grabaciones y el repertorio de eventos.
 
 ## 2026-12-05 · Cargos y permisos de la banda
 
