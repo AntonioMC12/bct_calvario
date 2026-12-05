@@ -53,7 +53,7 @@ export const icon = name => '<svg class="icon" aria-hidden="true" focusable="fal
 export const intention = { yes: 'Asistiré', no: 'No asistiré', unset: 'Sin confirmar' };
 export const otherIntention = { yes: 'Asistirá', no: 'No asistirá', unset: 'Sin confirmar' };
 export const presence = { present: 'Presente', absent: 'No presente', unset: 'Sin registrar' };
-export const role = { musician: 'Músico', director: 'Dirección', material_manager: 'Encargado de material', voice_lead: 'Encargado de Voz' };
+export { role } from './roles.js';
 export const instrument = member => [member.instrument, member.voice].filter(Boolean).map(esc).join(' · ');
 export const matchesScore = (file, member) => file.approved && !file.archived && samePart(file,member);
 export const initials = name => name.trim().split(/\s+/).slice(0,2).map(word => esc(word[0]?.toUpperCase())).join('');

@@ -1,5 +1,5 @@
 import { backend } from './connection.js';
-import { canManageMaterial } from './roles.js';
+import { canManageRepertoire } from './roles.js';
 import { samePart } from './parts.js';
 
 const prefix = 'calvario:v1:';
@@ -22,7 +22,8 @@ export function getLocal() {
   if (!account) return { account: null, dashboard: null, pending: {} };
   let dashboard = read(prefix + account + ':dashboard');
   if (dashboard && Date.now() - Date.parse(dashboard.updatedAt) < 86400000) {
-    const member = dashboard.member.role === 'admin' ? { ...dashboard.member, role:'director' } : dashboard.member;
+    const updatedRole = { admin:'director', voice_lead:'musical_director' }[dashboard.member.role];
+    const member = updatedRole ? { ...dashboard.member, role:updatedRole } : dashboard.member;
     dashboard = { ...dashboard, member, works:offlineWorks(dashboard.works,member) };
   } else dashboard = null;
   return {
@@ -34,7 +35,7 @@ export function getLocal() {
 
 function offlineWorks(works, member) {
   return works.map(work => ({ ...work, scores:work.scores.filter(file =>
-    file.approved && !file.archived && (canManageMaterial(member.role) || samePart(file,member))) })).filter(work => work.scores.length);
+    file.approved && !file.archived && (canManageRepertoire(member.role) || samePart(file,member))) })).filter(work => work.scores.length);
 }
 
 function write(key, value) {
