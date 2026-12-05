@@ -410,7 +410,22 @@ test('el ZIP y los enlaces directos aplican instrumento, voz y versión vigente'
   assert.equal(replacement.status,201);
   assert.equal((await musician('/files/' + own)).status,200);
   assert.equal((await musician('/files/' + replacement.data.id)).status,404);
-  assert.equal((await director('/files/' + replacement.data.id + '/approve','PUT',{})).status,200);
+  const pending = await director('/works/' + other.data.id + '/scores','POST',{
+    name:'pendiente.pdf',instrument:'Corneta',voice:'Primera',content:samplePdf('Pendiente').toString('base64'),
+  });
+  assert.equal(pending.status,201);
+  const batch = '/scores/approve';
+  const ids = [replacement.data.id,pending.data.id];
+  assert.equal((await musician(batch,'PUT',{ ids })).status,403);
+  assert.equal((await director(batch,'PUT',{ ids:[] })).status,422);
+  assert.equal((await director(batch,'PUT',{ ids:[...ids,discarded.data.id] })).status,404);
+  assert.equal((await musician('/files/' + own)).status,200);
+  for (const id of ids) assert.equal((await musician('/files/' + id)).status,404);
+  const published = await admin(batch,'PUT',{ ids });
+  assert.equal(published.status,200);
+  assert.equal(published.data.approved,2);
+  assert.equal((await director(batch,'PUT',{ ids })).data.approved,0);
+  assert.equal((await musician('/files/' + pending.data.id)).status,200);
   assert.equal((await musician('/files/' + own)).status,404);
   assert.deepEqual((await lookup()).map(file => file.id),[replacement.data.id]);
   assert.equal((await director('/files/' + own)).status,200);
@@ -744,7 +759,7 @@ test('el borrado respeta préstamos pendientes y limpia historial, avisos y form
   assert.equal((await db.prepare('SELECT count(*) AS total FROM material_loans WHERE member_id = ?').get(id)).total,0);
 });
 
-test('Dirección asigna encargados y las convocatorias aplican sus destinatarios en todos los flujos', async () => {
+test('el Director General asigna cargos y sus permisos respetan los destinatarios de las convocatorias', async () => {
   const hash = await hashPassword(secret);
   const createMember = db.prepare(`
     INSERT INTO members(id,email,password,name,instrument,voice,status,created_at)
@@ -764,17 +779,27 @@ test('Dirección asigna encargados y las convocatorias aplican sus destinatarios
     assert.equal((await send('/login','POST',{ email:email+'@test.invalid',password:secret })).status,200);
   }
   const rolePath = id => '/management/members/' + id + '/role';
-  assert.equal((await lead(rolePath(leadId),'PUT',{ role:'voice_lead' })).status,403);
-  assert.equal((await director(rolePath(leadId),'PUT',{ role:'voice_lead' })).status,200);
+  assert.equal((await lead(rolePath(leadId),'PUT',{ role:'musical_director' })).status,403);
+  assert.equal((await director(rolePath(leadId),'PUT',{ role:'voice_lead' })).status,422);
+  assert.equal((await director(rolePath(leadId),'PUT',{ role:'musical_director' })).status,200);
   assert.equal((await director(rolePath(materialId),'PUT',{ role:'material_manager' })).status,200);
   assert.equal((await material('/management')).status,403);
   assert.equal((await material('/material')).status,200);
   assert.equal((await material('/material','POST',{ code:'ENC-01',name:'Atril',category:'Accesorios',condition:'usable' })).status,201);
-  assert.equal((await material('/works','POST',{ title:'Obra de encargado',authors:'Autoría',genre:'Marcha' })).status,201);
+  const scoreMetadata = { title:'Obra de encargado',authors:'Autoría',genre:'Marcha' };
+  assert.equal((await material('/works','POST',scoreMetadata)).status,403);
   assert.equal((await material('/events','POST',future)).status,403);
   assert.equal((await lead('/material')).status,403);
   assert.equal((await lead('/management')).status,403);
-  assert.equal((await lead('/works','POST',{ title:'Obra no permitida' })).status,403);
+  const work = await lead('/works','POST',scoreMetadata);
+  assert.equal(work.status,201);
+  const score = await lead('/works/' + work.data.id + '/scores','POST',{
+    name:'partitura.pdf',instrument:'Caja',voice:'',content:samplePdf().toString('base64'),
+  });
+  assert.equal(score.status,201);
+  assert.equal((await material('/files/' + score.data.id)).status,404);
+  assert.equal((await material('/scores/approve','PUT',{ ids:[score.data.id] })).status,403);
+  assert.equal((await lead('/scores/approve','PUT',{ ids:[score.data.id] })).status,200);
   assert.equal((await musician('/events/audience')).status,403);
   const picker = await lead('/events/audience');
   assert.equal(picker.status,200);
@@ -789,8 +814,8 @@ test('Dirección asigna encargados y las convocatorias aplican sus destinatarios
   const id = saved.data.id;
   const path = '/events/' + id;
   assert.equal((await lead(path)).data.event.invited,0);
-  assert.equal((await lead(path,'PUT',future)).status,403);
-  assert.equal((await lead(path+'/cancel','POST',{ version:saved.data.version })).status,403);
+  assert.equal((await material(path,'PUT',{ ...future,version:saved.data.version })).status,403);
+  assert.equal((await material(path+'/cancel','POST',{ version:saved.data.version })).status,403);
   assert.equal((await lead(path+'/intention/'+groupId,'PUT',{ value:'yes',version:0 })).status,403);
   assert.equal((await material(path)).status,404);
   assert.equal((await material(path+'/calendar')).status,404);
@@ -815,9 +840,32 @@ test('Dirección asigna encargados y las convocatorias aplican sus destinatarios
   assert.equal((await material(presence,'PUT',{ rows:[] })).status,403);
   assert.equal((await lead(presence,'PUT',{ rows:[{ id:materialId,value:'present' }] })).status,404);
   assert.equal((await lead(presence,'PUT',{ rows:[{ id:individualId,value:'present' }] })).status,200);
-  assert.equal((await director(path+'/cancel','POST',{ version:saved.data.version })).status,200);
+  const period = { from:'2026-01-01',to:'2026-12-31',type:'' };
+  assert.equal((await director(rolePath(materialId),'PUT',{ role:'personnel_manager' })).status,200);
+  assert.equal((await material('/material')).status,403);
+  assert.equal((await material('/events','POST',future)).status,403);
+  assert.equal((await material(presence,'PUT',{ rows:[{ id:individualId,value:'absent' }] })).status,200);
+  assert.equal((await material('/reports/attendance','POST',period)).status,200);
+  const personnel = await material('/events/' + past.data.id);
+  assert.ok(personnel.data.roster.every(member => member.reason === null));
+  assert.equal((await director(rolePath(materialId),'PUT',{ role:'communications' })).status,200);
+  assert.equal((await material('/events/audience')).status,200);
+  assert.equal((await material('/events','POST',future)).status,201);
+  assert.equal((await material('/reports/attendance','POST',period)).status,403);
+  assert.equal((await material(presence,'PUT',{ rows:[] })).status,403);
+  const edited = await material(path,'PUT',{ ...future,version:saved.data.version });
+  assert.equal(edited.status,200);
+  assert.equal((await material(path+'/cancel','POST',{ version:edited.data.version })).status,200);
   assert.ok((await individual('/dashboard')).data.notices.some(item => item.event_id === id && item.title === 'Evento cancelado'));
   assert.ok(!(await material('/dashboard')).data.notices.some(item => item.event_id === id));
+  for (const role of ['treasurer','other']) {
+    assert.equal((await director(rolePath(materialId),'PUT',{ role })).status,200);
+    assert.equal((await material('/dashboard')).data.member.role,role);
+    assert.equal((await material('/events/audience')).status,403);
+    assert.equal((await material('/reports/attendance','POST',period)).status,403);
+    assert.equal((await material('/material')).status,403);
+    assert.equal((await material('/works','POST',scoreMetadata)).status,403);
+  }
   assert.equal((await director(rolePath(leadId),'PUT',{ role:'musician' })).status,200);
   assert.equal((await lead('/events','POST',future)).status,403);
   for (const memberId of [leadId,materialId,individualId,groupId]) {

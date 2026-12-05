@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { mkdtemp, readFile, rm, rmdir } from 'node:fs/promises';
+import { mkdtemp, readFile, readdir, rm, rmdir } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test } from 'node:test';
@@ -37,10 +37,20 @@ test('actualiza PostgreSQL 1 sin perder cuentas ni sus relaciones', async () => 
       VALUES ('legacy','anterior@example.invalid','clave-de-prueba','Miembro anterior','Corneta','','active','2026-11-23','admin');
       INSERT INTO sessions VALUES ('session-legacy','legacy',2000000000000);
     `);
+    const migrations = new URL('../server/postgres/',import.meta.url);
+    await db.transaction(async () => {
+      for (const file of (await readdir(migrations)).sort().slice(1,8)) {
+        await db.exec(await readFile(new URL(file,migrations),'utf8'));
+      }
+      await db.exec(`
+        INSERT INTO members(id,email,password,name,instrument,voice,role,status,created_at)
+        VALUES ('lead','voz@ejemplo.invalid','clave-de-prueba','Voz','Corneta','','voice_lead','active','2026-12-04');
+        INSERT INTO sessions VALUES ('lead-session','lead',2000000000000);
+      `);
+    });
     await preparePostgres(db);
-    const legacy = await db.prepare('SELECT email, role FROM members JOIN sessions ON members.id = sessions.member_id').get();
-    assert.equal(legacy.email,'anterior@example.invalid');
-    assert.equal(legacy.role,'director');
+    const accounts = await db.prepare('SELECT email, role FROM members JOIN sessions ON members.id = sessions.member_id ORDER BY email').all();
+    assert.deepEqual(accounts,[{ email:'anterior@example.invalid',role:'director' },{ email:'voz@ejemplo.invalid',role:'musical_director' }]);
     await db.exec(`
       INSERT INTO members(id,password,name,instrument,voice,status,created_at,password_enabled)
       VALUES ('roster','','Ficha','Corneta','','active','2026-11-23',0);

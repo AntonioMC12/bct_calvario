@@ -20,8 +20,8 @@ export async function importSqlite(destination,filename) {
   try {
     source.exec('BEGIN');
     const { user_version: version } = source.prepare('PRAGMA user_version').get();
-    if (![3,4,5,6,7,8,9,10].includes(version)) {
-      throw new Error('Usa una copia de SQLite con la versión de esquema 3, 4, 5, 6, 7, 8, 9 o 10.');
+    if (version < 3 || version > 11) {
+      throw new Error('Usa una copia de SQLite con una versión de esquema entre 3 y 11.');
     }
     if (source.prepare('PRAGMA foreign_key_check').get()) throw new Error('La copia SQLite contiene relaciones no válidas.');
     return await destination.transaction(async () => {
@@ -45,6 +45,7 @@ export async function importSqlite(destination,filename) {
         counts[table] = 0;
         for (const row of select.iterate()) {
           if (table === 'members' && row.role === 'admin') row.role = 'director';
+          if (table === 'members' && row.role === 'voice_lead') row.role = 'musical_director';
           if (table === 'files') {
             if (digest(row.content) !== row.digest) throw new Error('Un PDF de origen no coincide con su huella.');
             row.content = Buffer.from(row.content);

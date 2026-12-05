@@ -3,7 +3,7 @@ import { Buffer } from 'node:buffer';
 import { transaction } from './store.mjs';
 import { choice, integer, requireThat, text } from './http.mjs';
 import { madridInstant } from '../src/time.js';
-import { canManage, canTakeAttendance } from '../src/roles.js';
+import { canManage, canManageEvents, canTakeAttendance } from '../src/roles.js';
 
 export const types = ['Ensayo', 'Actuación', 'Reunión', 'Procesión', 'Certamen', 'Concierto'];
 const now = () => new Date().toISOString();
@@ -82,9 +82,9 @@ export async function eventList(db, member) {
     LEFT JOIN intentions i ON i.event_id = e.id AND i.member_id = ?
     LEFT JOIN presence p ON p.event_id = e.id AND p.member_id = ?
     LEFT JOIN event_members em ON em.event_id = e.id AND em.member_id = ?
-    WHERE (${invited}) OR ? = 1 OR (? = 1 AND (e.roll_call = 1 OR e.created_by = ?))
+    WHERE (${invited}) OR ? = 1 OR (? = 1 AND e.roll_call = 1)
     ORDER BY starts, id
-  `).all(member.id, member.id, member.id, Number(canManage(member.role)), Number(canTakeAttendance(member.role)), member.id);
+  `).all(member.id, member.id, member.id, Number(canManageEvents(member.role)), Number(canTakeAttendance(member.role)));
 }
 
 export async function invitedToEvent(db, event, memberId) {
@@ -95,7 +95,7 @@ export async function invitedToEvent(db, event, memberId) {
 export async function visibleEvent(db, member, id) {
   const event = await eventById(db, id);
   event.invited = Number(await invitedToEvent(db, event, member.id));
-  requireThat(event.invited || canManage(member.role) || (canTakeAttendance(member.role) && (event.roll_call || event.created_by === member.id)),
+  requireThat(event.invited || canManageEvents(member.role) || (canTakeAttendance(member.role) && event.roll_call),
     404, 'No se encuentra el evento.');
   return event;
 }

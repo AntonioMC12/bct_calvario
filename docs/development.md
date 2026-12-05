@@ -1,5 +1,16 @@
 # Seguimiento del desarrollo
 
+## 2026-12-05 · Cargos y permisos de la banda
+
+- DP02, RF05–RF08, RF09–RF15, RF17–RF24 y RF29–RF32. Director General conserva los permisos de Dirección y Administración. Director Musical gestiona eventos, asistencia y repertorio. Encargado de Personal pasa lista y consulta informes. Encargado de Material gestiona inventario y préstamos. Comunicación y RRSS gestiona convocatorias. Otro y Músico tienen acceso básico. Tesorería figura con el permiso de cuotas previsto para el futuro módulo.
+- La asignación se hace desde el directorio con permisos por cargo. Las correcciones de intenciones ajenas y los motivos privados siguen reservados a Director General. SQLite v11 y PostgreSQL v9 conservan las cuentas y sus sesiones y migran Encargado de Voz a Director Musical. Caché PWA v45.
+- Pasaron `npm run check`, las 40 pruebas generales y las 33 de PostgreSQL, incluidas las migraciones y la autorización por cargo. En Chrome a 390 px se comprobó el selector, la confirmación de Director General y las herramientas después de asignar Director Musical a una cuenta de prueba. Pendiente aplicar la migración y publicar en el piloto.
+
+## 2026-12-05 · Validación por lotes de partituras
+
+- RF29–RF32. «Validar lote completo» publica, previa confirmación, todos los PDF pendientes que aparecen en la pantalla, incluso si pertenecen a obras distintas. La publicación se aplica en una transacción con los mismos permisos que la validación individual y registra cada partitura publicada. Si algún PDF del lote se ha descartado, se cancela la publicación completa. Caché PWA v44.
+- Pasaron `npm run check`, las 39 pruebas de `npm test` y las 33 de `npm run test:postgres`. En Chrome a 390 px se comprobó el acceso desde Repertorio, la cancelación, la publicación de PDF de dos obras y el estado de cola vacía. Pendiente de publicación en el piloto.
+
 ## 2026-12-04 · Encargados y destinatarios de eventos
 
 - DP02, RF05–RF08, RF17–RF24 y RF29–RF32. Dirección asigna los roles desde el directorio a miembros activos con cuenta. Encargado de material gestiona inventario, préstamos, obras y partituras. Encargado de Voz crea eventos y registra la presencia, incluida la de fichas sin cuenta.

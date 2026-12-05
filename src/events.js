@@ -1,6 +1,6 @@
 import { area, attendanceBadge, back, bindForm, button, dateOnly, dayKey, displayHour, displayTime, empty, errorRegion, esc, eventCard, field, fullDate,
   header, icon, instrument, intention, normalize, options, otherIntention, pill, presence, row, sectionTitle, segment, timeRange } from './ui.js';
-import { canManage, canCreateEvents, canTakeAttendance } from './roles.js';
+import { canManage, canManageEvents, canTakeAttendance } from './roles.js';
 
 const today = () => dayKey(new Date());
 let selected = today();
@@ -54,7 +54,7 @@ export function calendar(content, ctx, focus) {
     (past.length ? '<div class="schedule-group">' + sectionTitle('Pasados y cancelados') + cards(past) + '</div>' : '') :
       empty('No hay eventos este mes.'));
   content.innerHTML = '<div class="calendar-view">' + header('Calendario','',
-    !state.offline && canCreateEvents(state.member.role) ? '<a class="button primary" href="#/calendario/nuevo">' + icon('plus') + 'Nuevo evento</a>' : '') +
+    !state.offline && canManageEvents(state.member.role) ? '<a class="button primary" href="#/calendario/nuevo">' + icon('plus') + 'Nuevo evento</a>' : '') +
     segment('Vista de calendario',[['month','Mes','grid'],['list','Lista','list']],mode) +
     '<div class="calendar-layout' + (mode === 'list' ? ' calendar-list' : '') + '"><section class="card calendar-card">' +
     '<div class="calendar-head"><div class="month-controls"><button type="button" id="previous" aria-label="Mes anterior">' + icon('left') +
@@ -133,7 +133,7 @@ export async function eventPage(content, ctx, id, action) {
   const places = [event.location,event.town].filter(Boolean).join(' · ');
   const map = encodeURIComponent([event.location,event.town].filter(Boolean).join(', '));
   const responses = (counts.yes ?? 0) + ' asistirán · ' + (counts.no ?? 0) + ' no asistirán · ' + (counts.unset ?? 0) + ' sin confirmar';
-  const canEdit = manager(state) && !event.cancelled;
+  const canEdit = !state.offline && canManageEvents(state.member.role) && !event.cancelled;
   const rollAction = !rollManager(state) || event.cancelled || !event.roll_call ? '' : open ?
     '<div class="event-roll-status">' + icon('clock') + '<div><strong>Pasar lista</strong>' +
     '<p>Se abre a las <time datetime="' + esc(event.starts) + '">' + displayHour(event.starts) + '</time></p></div></div>' :

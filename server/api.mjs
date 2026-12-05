@@ -2,8 +2,9 @@ import { randomUUID } from 'node:crypto';
 import { body, HttpError, json, requireThat, text } from './http.mjs';
 import { checkPassword, endSession, expiredCookie, getMember, hashPassword, sessionCookie, startSession, tokenHash } from './security.mjs';
 import { attendanceReport, calendarFile, cancelEvent, eventAudience, eventById, eventDetail, eventList, visibleEvent, notify, saveEvent, saveIntention, savePresence, sendDueReminders } from './events.mjs';
-import { canCreateEvents, canManage, canManageMaterial, eventStaffRoles, managementRoles, materialRoles } from '../src/roles.js';
-import { catalog, saveWork, servePdf, approveScore, discardScore, exportScores, uploadPdf } from './music.mjs';
+import { attendanceRoles, canManage, canManageEvents, canManageMaterial, eventRoles, managementRoles,
+  materialRoles, repertoireRoles } from '../src/roles.js';
+import { catalog, saveWork, servePdf, approveScore, approveScores, discardScore, exportScores, uploadPdf } from './music.mjs';
 import { deleteMember, grantDirector, setMemberRole, deactivateMember, reviewMember, saveMember } from './members.mjs';
 import { changeMaterial, materialDirectory, saveMaterial, personalMaterial, requestMaterial, resolveMaterialRequest } from './material.mjs';
 import { validateMusicalSelection, catalogValues, removeCatalogValue, saveCatalogValue } from './catalog-values.mjs';
@@ -182,7 +183,7 @@ export function createApi(db, { sendMail, accountClock, google, push, publicSite
 
     if (method === 'GET' && pathname === '/api/dashboard') return json(response, 200, await dashboard(db, member));
     if (method === 'POST' && pathname === '/api/reports/attendance') {
-      return json(response, 200, await attendanceReport(db, await inputFor(managementRoles)));
+      return json(response, 200, await attendanceReport(db, await inputFor(attendanceRoles)));
     }
 
     if (pathname === '/api/push') {
@@ -277,18 +278,18 @@ export function createApi(db, { sendMail, accountClock, google, push, publicSite
     route = pathname.match(/^\/api\/requests\/([\w-]+)$/);
     if (route && method === 'PUT') return json(response, 200, await reviewMember(db, member, route[1], await inputFor(managementRoles)));
     if (method === 'GET' && pathname === '/api/events/audience') {
-      requireThat(canCreateEvents(member.role),403,'Tu perfil no puede preparar convocatorias.');
+      requireThat(canManageEvents(member.role),403,'Tu perfil no puede preparar convocatorias.');
       return json(response,200,{ members:await eventAudience(db) });
     }
     if (method === 'POST' && pathname === '/api/events') {
-      return json(response, 201, await saveEvent(db, member, await inputFor(eventStaffRoles, 100000)));
+      return json(response, 201, await saveEvent(db, member, await inputFor(eventRoles, 100000)));
     }
 
     route = pathname.match(/^\/api\/events\/([\w-]+)(?:\/(calendar|cancel|intention|presence|attachments|formation|template)(?:\/([\w-]+))?)?$/);
     if (route) {
       const [, id, action, related] = route;
       if (!action && method === 'GET') return json(response, 200, await eventDetail(db, member, id));
-      if (!action && method === 'PUT') return json(response, 200, await saveEvent(db, member, await inputFor(managementRoles), id));
+      if (!action && method === 'PUT') return json(response, 200, await saveEvent(db, member, await inputFor(eventRoles), id));
       if (action === 'calendar' && method === 'GET') {
         const data = calendarFile(await visibleEvent(db, member, id));
         return response.writeHead(200, {
@@ -297,16 +298,16 @@ export function createApi(db, { sendMail, accountClock, google, push, publicSite
         }).end(data);
       }
       if (action === 'cancel' && method === 'POST') {
-        const input = await inputFor(managementRoles);
+        const input = await inputFor(eventRoles);
         return json(response, 200, await cancelEvent(db, member, id, input.version));
       }
       if (action === 'intention' && method === 'PUT') {
         const input = await inputFor(related ? managementRoles : null);
         return json(response, 200, await saveIntention(db, member, id, related ?? member.id, input));
       }
-      if (action === 'presence' && method === 'PUT') return json(response, 200, await savePresence(db, member, id, await inputFor(eventStaffRoles, 100000)));
+      if (action === 'presence' && method === 'PUT') return json(response, 200, await savePresence(db, member, id, await inputFor(attendanceRoles, 100000)));
       if (action === 'attachments' && method === 'POST') {
-        return json(response, 201, await uploadPdf(db, member, await inputFor(managementRoles, pdfLimit), { eventId: id }));
+        return json(response, 201, await uploadPdf(db, member, await inputFor(eventRoles, pdfLimit), { eventId: id }));
       }
       if (action === 'formation' && method === 'GET') {
         requireThat(canManage(member.role), 403, 'Tu perfil no puede gestionar formaciones.');
@@ -357,29 +358,33 @@ export function createApi(db, { sendMail, accountClock, google, push, publicSite
       requireThat(result.changes, 404, 'Aviso no encontrado.');
       return json(response, 200, {});
     }
-    if (method === 'POST' && pathname === '/api/works') return json(response, 201, await saveWork(db, await inputFor(materialRoles)));
+    if (method === 'POST' && pathname === '/api/works') return json(response, 201, await saveWork(db, await inputFor(repertoireRoles)));
     route = pathname.match(/^\/api\/works\/([\w-]+)$/);
-    if (route && method === 'PUT') return json(response,200,await saveWork(db,await inputFor(materialRoles),route[1]));
+    if (route && method === 'PUT') return json(response,200,await saveWork(db,await inputFor(repertoireRoles),route[1]));
     route = pathname.match(/^\/api\/works\/([\w-]+)\/scores$/);
     if (route && method === 'POST') {
-      return json(response, 201, await uploadPdf(db, member, await inputFor(materialRoles, pdfLimit), { workId: route[1] }));
+      return json(response, 201, await uploadPdf(db, member, await inputFor(repertoireRoles, pdfLimit), { workId: route[1] }));
     }
     if (method === 'POST' && pathname === '/api/scores/export') {
       return await exportScores(db,request,response,member,await inputFor(null,360000));
+    }
+    if (method === 'PUT' && pathname === '/api/scores/approve') {
+      const { ids } = await inputFor(repertoireRoles,360000);
+      return json(response,200,await approveScores(db,member,ids));
     }
     route = pathname.match(/^\/api\/files\/([\w-]+)(?:\/(approve|replace))?$/);
     if (route) {
       if (!route[2] && method === 'GET') return await servePdf(db, member, route[1], response);
       if (!route[2] && method === 'DELETE') {
-        await inputFor(materialRoles);
+        await inputFor(repertoireRoles);
         return json(response, 200, await discardScore(db,member,route[1]));
       }
       if (route[2] === 'approve' && method === 'PUT') {
-        await inputFor(materialRoles);
+        await inputFor(repertoireRoles);
         return json(response, 200, await approveScore(db, member, route[1]));
       }
       if (route[2] === 'replace' && method === 'POST') {
-        return json(response, 201, await uploadPdf(db,member,await inputFor(materialRoles,pdfLimit),{ replacesId:route[1] }));
+        return json(response, 201, await uploadPdf(db,member,await inputFor(repertoireRoles,pdfLimit),{ replacesId:route[1] }));
       }
     }
     throw new HttpError(404, 'Ruta no encontrada.');

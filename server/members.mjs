@@ -123,12 +123,12 @@ export async function setMemberRole(db, actor, id, role) {
   requireThat(memberRoles.includes(role),422,'Selecciona un rol válido.');
   return transaction(db, async () => {
     const manager = await db.prepare("SELECT id FROM members WHERE id = ? AND status = 'active' AND role = 'director'").get(actor.id);
-    requireThat(manager,403,'Solo Dirección puede conceder este rol.');
+    requireThat(manager,403,'Solo el Director General puede asignar cargos.');
     const result = await db.prepare(`
       UPDATE members SET role = ?
       WHERE id = ? AND status = 'active' AND role <> 'director' AND role <> ? AND email IS NOT NULL
     `).run(role,id,role);
-    requireThat(result.changes,409,'Selecciona un músico activo con cuenta que todavía no sea de Dirección.');
+    requireThat(result.changes,409,'Selecciona un músico activo con cuenta y un cargo disponible distinto del actual.');
     await audit(db,actor.id,role === 'director' ? 'member.grant_director' : 'member.set_role',id);
     return { id,role };
   });

@@ -1,7 +1,7 @@
 import { actionLink, area, back, bindForm, button, displayTime, empty, errorRegion, esc, field, header, icon, initials, instrument,
   normalize, options, otherIntention, pill, role, row, sectionTitle } from './ui.js';
 import { localMinute } from './time.js';
-import { canCreateEvents, canManage, canManageMaterial, canTakeAttendance, memberRoles } from './roles.js';
+import { canManage, canManageEvents, canManageMaterial, canManageRepertoire, canTakeAttendance, duesRoles, memberRoles } from './roles.js';
 import { musicalFields, bindMusicalFields } from './part-options.js';
 
 const eventTypes = ['Ensayo','Actuación','Reunión','Procesión','Certamen','Concierto'];
@@ -11,7 +11,8 @@ const eventRoute = id => '#/calendario/' + id;
 const membersRoute = '#/gestion/miembros';
 const editableMember = member => member.status === 'active' && !canManage(member.role);
 export const hasManagementTools = state => !state.offline &&
-  (canManageMaterial(state.member.role) || canCreateEvents(state.member.role));
+  (canManageMaterial(state.member.role) || canManageEvents(state.member.role) ||
+    canTakeAttendance(state.member.role) || canManageRepertoire(state.member.role));
 
 export function managementTools(member) {
   const group = (title, glyph, entries) => '<section class="management-group row-list"><header><span class="tile">' +
@@ -20,11 +21,14 @@ export function managementTools(member) {
   const scores = row('Carga de partituras','Gestionar obras y subir PDF','#/repertorio/archivo','upload') +
     row('Validar partituras','Revisar PDF pendientes de distribución','#/repertorio/validacion','check-ring');
   const attendance = row('Pasar lista','Registrar presencia real','#/gestion/presencia','clipboard');
+  const report = row('Informe de asistencia','Consultar y exportar por periodo','#/gestion/asistencia','chart');
+  const events = row('Eventos','Crear, editar y cancelar convocatorias','#/calendario','calendario');
   if (!canManage(member.role)) {
-    return '<div class="management-grid">' + (canManageMaterial(member.role) ?
-      group('Material y repertorio','folder',inventory + scores) :
-      group('Convocatorias y asistencia','calendario',
-        row('Nuevo evento','Crear una convocatoria','#/calendario/nuevo','calendario') + attendance)) + '</div>';
+    return '<div class="management-grid">' +
+      (canManageEvents(member.role) ? group('Convocatorias','calendario',events) : '') +
+      (canTakeAttendance(member.role) ? group('Asistencia','clipboard',attendance + report) : '') +
+      (canManageRepertoire(member.role) ? group('Repertorio','repertorio',scores) : '') +
+      (canManageMaterial(member.role) ? group('Inventario','box',inventory) : '') + '</div>';
   }
   return '<div class="management-grid">' +
     group('Banda y material','users',
@@ -32,11 +36,10 @@ export function managementTools(member) {
       row('Directorio','Miembros y cuentas de acceso',membersRoute,'users') +
       inventory) +
     group('Convocatorias y asistencia','calendario',
-      row('Eventos','Crear, editar y cancelar convocatorias','#/calendario','calendario') +
+      events +
       row('Formaciones','Distribuir puestos y gestionar plantillas','#/gestion/formaciones','grid') +
       row('Corregir intenciones','Revisar respuestas de asistencia','#/gestion/corregir','perfil') +
-      attendance +
-      row('Informe de asistencia','Consultar y exportar por periodo','#/gestion/asistencia','chart')) +
+      attendance + report) +
     group('Archivo y comunicación','folder',
       row('Catálogo musical','Instrumentos, voces y géneros','#/gestion/catalogo','repertorio') +
       scores +
@@ -194,21 +197,37 @@ function memberEditor(content, ctx, member = null) {
       button('Dar de baja','secondary') + '</div></form>' : '') +
     (member?.email ? '<form id="member-role" class="card stack"><h2>Rol y permisos</h2>' +
       '<label for="member-role-value">Rol</label><select id="member-role-value" name="role">' + options(Object.fromEntries(memberRoles.map(value => [value,role[value]])),member.role) +
-      '</select>' + errorRegion + '<div class="actions">' + button('Guardar rol','secondary') + '</div></form>' : '');
+      '</select><p class="muted" id="member-role-access" aria-live="polite"></p>' + errorRegion +
+      '<div class="actions">' + button('Guardar rol','secondary') + '</div></form>' : '');
   bindMusicalFields(content.querySelector('#member-details'),ctx.state.data.catalogValues,member);
   bindForm(content.querySelector('#member-details'),async input => {
     await ctx.api(endpoint,member ? 'PUT' : 'POST',input);
     ctx.toast(member ? 'Ficha actualizada' : 'Miembro añadido');
     ctx.go(membersRoute);
   });
-  if (member?.email) bindForm(content.querySelector('#member-role'),async input => {
-    if (input.role === member.role) return;
-    if (input.role === 'director' && !await ctx.confirmAction('¿Conceder rol de Dirección?',
-      member.name + ' · ' + member.email + '. Tendrá todos los permisos de gestión y podrá dar este rol a otros miembros.', 'Conceder rol')) return;
-    await ctx.api(endpoint + '/role','PUT',input);
-    ctx.toast('Rol actualizado');
-    ctx.go(membersRoute);
-  });
+  if (member?.email) {
+    const form = content.querySelector('#member-role');
+    const summary = form.querySelector('#member-role-access');
+    const access = [
+      ['Eventos',canManageEvents], ['Cuotas (pendiente)',value => duesRoles.includes(value)],
+      ['Asistencia',canTakeAttendance], ['Repertorio',canManageRepertoire], ['Material',canManageMaterial],
+    ];
+    function showAccess() {
+      const selected = form.elements.role.value;
+      const labels = access.filter(([,allowed]) => allowed(selected)).map(([label]) => label);
+      summary.textContent = canManage(selected) ? 'Todos los permisos de gestión' : labels.join(' · ') || 'Permisos de músico';
+    }
+    form.elements.role.onchange = showAccess;
+    showAccess();
+    bindForm(form,async input => {
+      if (input.role === member.role) return;
+      if (canManage(input.role) && !await ctx.confirmAction('¿Conceder el cargo de Director General?',
+        member.name + ' · ' + member.email + '. Tendrá todos los permisos de gestión y podrá dar este cargo a otros miembros.', 'Conceder cargo')) return;
+      await ctx.api(endpoint + '/role','PUT',input);
+      ctx.toast('Rol actualizado');
+      ctx.go(membersRoute);
+    });
+  }
   if (member) bindForm(content.querySelector('#member-deactivate'),async () => {
     if (!await ctx.confirmAction('¿Dar de baja a este miembro?',
       member.name + ' dejará de aparecer en las listas nuevas y se conservará su asistencia registrada.', 'Dar de baja')) return;
@@ -236,7 +255,7 @@ function audienceFields(members) {
 
 export async function eventEditor(content, ctx, id) {
   const creating = id === 'nuevo';
-  if (ctx.state.offline || !(creating ? canCreateEvents(ctx.state.member.role) : manager(ctx.state))) {
+  if (ctx.state.offline || !canManageEvents(ctx.state.member.role)) {
     content.innerHTML = back('Calendario','#/calendario') + empty('Gestionar eventos requiere permisos y conexión.');
     return;
   }
@@ -272,7 +291,7 @@ export async function eventEditor(content, ctx, id) {
     '><span>Enviar recordatorio en Avisos</span></label>' +
     '<div id="reminder-minutes">' + field('minutes','Minutos de antelación','type="number" min="1" max="10080" required',event.reminder_minutes ?? 120) +
     '</div>' + errorRegion + button('Guardar evento') + '</form><div class="stack">' +
-    (creating ? (manager(ctx.state) ? '<section class="card"><h2>Documentos</h2><p class="muted">Guarda el evento para adjuntar documentos en PDF.</p></section>' : '') :
+    (creating ? '<section class="card"><h2>Documentos</h2><p class="muted">Guarda el evento para adjuntar documentos en PDF.</p></section>' :
       '<section class="card stack"><h2>Documentos</h2>' +
       (detail.attachments.length ? '<div class="row-list">' + detail.attachments.map(file =>
         row(file.name,'PDF','/api/files/' + file.id,'file')).join('') + '</div>' : '') +

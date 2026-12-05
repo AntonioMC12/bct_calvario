@@ -28,7 +28,7 @@ test('la migración conserva las membresías activas y las solicitudes de v1', a
     db.exec("INSERT INTO presence VALUES ('e','a','present','a','2026-11-24');");
     db.close();
     db = openDatabase(filename);
-    assert.equal(db.prepare('PRAGMA user_version').get().user_version,10);
+    assert.equal(db.prepare('PRAGMA user_version').get().user_version,11);
     assert.equal(db.prepare('PRAGMA foreign_keys').get().foreign_keys,1);
     const rows = db.prepare('SELECT status, email_verified_at, requires_email_verification FROM members ORDER BY id').all();
     assert.deepEqual(rows.map(row => [row.status,row.email_verified_at,row.requires_email_verification]),
@@ -36,6 +36,36 @@ test('la migración conserva las membresías activas y las solicitudes de v1', a
     assert.equal(db.prepare('SELECT count(*) AS total FROM account_tokens').get().total,0);
     assert.equal(db.prepare("SELECT value FROM presence WHERE member_id = 'a'").get().value,'present');
     assert.equal(db.prepare("SELECT role FROM members WHERE id = 'a'").get().role,'director');
+  } finally {
+    if (db?.isOpen) db.close();
+    for (const suffix of ['','-wal','-shm']) await rm(filename + suffix,{ force:true });
+    await rmdir(folder);
+  }
+});
+
+test('SQLite conserva la sesión del Encargado de Voz al migrarlo a Director Musical', async () => {
+  const folder = await mkdtemp(join(tmpdir(),'calvario-roles-'));
+  const filename = join(folder,'test.sqlite');
+  let db;
+  try {
+    const migrations = new URL('../server/migrations/',import.meta.url);
+    db = new DatabaseSync(filename);
+    db.exec('PRAGMA foreign_keys = OFF');
+    db.exec(await readFile(new URL('../server/schema.sql',import.meta.url),'utf8'));
+    for (const file of (await readdir(migrations)).sort().filter(file => file < '011')) {
+      db.exec(await readFile(new URL(file,migrations),'utf8'));
+    }
+    db.exec(`
+      PRAGMA user_version = 10;
+      INSERT INTO members(id,email,password,name,instrument,voice,role,status,created_at)
+      VALUES ('lead','voz@ejemplo.invalid','clave-de-prueba','Voz','Corneta','','voice_lead','active','2026-12-04');
+      INSERT INTO sessions VALUES ('lead-session','lead',2000000000000);
+    `);
+    db.close();
+    db = openDatabase(filename);
+    const account = db.prepare('SELECT role FROM members JOIN sessions ON members.id = sessions.member_id').get();
+    assert.equal(account.role,'musical_director');
+    assert.equal(db.prepare('PRAGMA foreign_key_check').get(),undefined);
   } finally {
     if (db?.isOpen) db.close();
     for (const suffix of ['','-wal','-shm']) await rm(filename + suffix,{ force:true });

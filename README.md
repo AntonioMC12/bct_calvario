@@ -34,7 +34,7 @@ npx supabase login
 npx supabase db query --remote=vsmmpccqaywetuiyhevm --read-only "SELECT to_regnamespace('calvario') AS schema, to_regclass('calvario.schema_version') AS version_table;"
 ```
 
-Si el esquema está libre, inicialízalo con `dist/piloto/edge/schema.sql`. Si ya existe, consulta `calvario.schema_version`. Para actualizar a la versión 8, haz una copia y usa el archivo `upgrade-from-vN.sql` de `dist/piloto/edge`, donde N es la versión instalada (de 1 a 7). Si ya está en la versión 8, pasa al despliegue de la función.
+Si el esquema está libre, inicialízalo con `dist/piloto/edge/schema.sql`. Si ya existe, consulta `calvario.schema_version`. Para actualizar a la versión 9, haz una copia y usa el archivo `upgrade-from-vN.sql` de `dist/piloto/edge`, donde N es la versión instalada (de 1 a 8). Si ya está en la versión 9, pasa al despliegue de la función.
 
 ```powershell
 npx supabase db query --remote=vsmmpccqaywetuiyhevm --file dist/piloto/edge/schema.sql --yes
@@ -54,7 +54,7 @@ npm start
 
 El servidor escucha en la interfaz local. `PORT` cambia el puerto y `CALVARIO_DB` cambia el archivo de base de datos, que por defecto es `data/calvario.sqlite`. Ejecuta `npm ci` tras clonar o actualizar las dependencias. La interfaz se sirve sin compilar.
 
-Dirección puede cambiar el rol de un miembro activo con cuenta desde **Gestión → Directorio → Editar ficha → Rol y permisos**. **Encargado de material** gestiona inventario, préstamos, obras y partituras. **Encargado de Voz** puede crear eventos y pasar lista. Conceder el rol de **Dirección** requiere confirmación.
+El **Director General** puede asignar cargos a miembros activos con cuenta desde **Gestión → Directorio → Editar ficha → Rol y permisos**. El **Director Musical** gestiona eventos, asistencia y repertorio. **Encargado de Personal** puede pasar lista y consultar el informe de asistencia. **Encargado de Material** gestiona inventario y préstamos. **Comunicación y RRSS** gestiona eventos. El permiso de cuotas corresponde a **Tesorería** cuando se incorpore ese módulo. **Otro** y **Músico** conservan los permisos básicos. Conceder el cargo de **Director General** requiere confirmación.
 
 Para crear la primera cuenta de gestión en desarrollo, define `CALVARIO_PASSWORD` en un entorno privado y ejecuta uno de estos comandos:
 
@@ -88,7 +88,7 @@ Firebase sigue verificando el acceso con Google. Node.js aplica los permisos, si
 
 ### Migrar una base SQLite existente
 
-Detén la instancia que escribe en SQLite durante el cambio o utiliza una copia coherente del archivo de esquema 3 a 10. Prepara primero un destino vacío con `npm run db:setup`, y luego ejecuta:
+Detén la instancia que escribe en SQLite durante el cambio o utiliza una copia coherente del archivo de esquema 3 a 11. Prepara primero un destino vacío con `npm run db:setup`, y luego ejecuta:
 
 ```sh
 npm run db:import -- data/copias/antes-supabase.sqlite

@@ -6,7 +6,7 @@ import { PDFDocument } from 'pdf-lib';
 import { digest } from './security.mjs';
 import { requireThat, text } from './http.mjs';
 import { audit, eventById, visibleEvent } from './events.mjs';
-import { canManage, canManageMaterial } from '../src/roles.js';
+import { canManageEvents, canManageRepertoire } from '../src/roles.js';
 import { samePart } from '../src/parts.js';
 import { transaction } from './store.mjs';
 
@@ -14,10 +14,10 @@ const archived = `CASE WHEN EXISTS (SELECT 1 FROM files newer WHERE newer.replac
   THEN 1 ELSE 0 END AS archived`;
 
 const currentScore = file => file.approved && !file.archived;
-const scoreAllowed = (file, member) => canManageMaterial(member.role) || (currentScore(file) && samePart(file, member));
+const scoreAllowed = (file, member) => canManageRepertoire(member.role) || (currentScore(file) && samePart(file, member));
 
 export async function catalog(db, member) {
-  const management = canManageMaterial(member.role);
+  const management = canManageRepertoire(member.role);
   const scores = await db.prepare(`
     SELECT f.id, f.work_id, f.name, f.instrument, f.voice, f.approved, f.replaces_id, length(f.content) AS bytes, ${archived}
     FROM files f WHERE f.work_id IS NOT NULL AND (f.approved = 1 OR ? = 1)
@@ -85,11 +85,26 @@ export async function uploadPdf(db, actor, input, { workId = null, eventId = nul
 }
 
 export async function approveScore(db, actor, id) {
+  await approveScores(db,actor,[id]);
+  return { id };
+}
+
+export async function approveScores(db, actor, ids) {
+  requireThat(Array.isArray(ids) && ids.length > 0 && ids.length <= 5000 &&
+    ids.every(id => typeof id === 'string' && /^[\w-]{1,64}$/.test(id)), 422, 'Selecciona partituras para validar.');
   return transaction(db, async () => {
-    const result = await db.prepare('UPDATE files SET approved = 1 WHERE id = ? AND work_id IS NOT NULL').run(id);
-    requireThat(result.changes, 404, 'Partitura no encontrada.');
-    await audit(db, actor.id, 'score.approve', id);
-    return { id };
+    const approve = db.prepare('UPDATE files SET approved = 1 WHERE id = ? AND work_id IS NOT NULL AND approved = 0');
+    const published = db.prepare('SELECT 1 FROM files WHERE id = ? AND work_id IS NOT NULL AND approved = 1');
+    let approved = 0;
+    for (const id of new Set(ids)) {
+      if ((await approve.run(id)).changes) {
+        await audit(db,actor.id,'score.approve',id);
+        approved++;
+      } else {
+        requireThat(await published.get(id),404,'Alguna de las partituras ya no está disponible.');
+      }
+    }
+    return { approved };
   });
 }
 
@@ -104,7 +119,7 @@ export async function discardScore(db, actor, id) {
 
 export async function servePdf(db, member, id, response) {
   const file = await db.prepare(`SELECT f.*, ${archived} FROM files f WHERE f.id = ?`).get(id);
-  requireThat(file && (file.work_id ? scoreAllowed(file,member) : file.approved || canManage(member.role)),
+  requireThat(file && (file.work_id ? scoreAllowed(file,member) : file.approved || canManageEvents(member.role)),
     404, 'Documento no encontrado.');
   if (file.event_id) await visibleEvent(db,member,file.event_id);
   response.writeHead(200, {

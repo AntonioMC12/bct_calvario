@@ -3,13 +3,13 @@ import { actionLink, back, bindForm, button, empty, errorRegion, esc, field, hea
 import { downloadPdf, downloadScores, removePdf, savePdf } from './storage.js';
 import { showPdfViewer } from './pdf-viewer.js';
 import { pdfContent } from './management.js';
-import { canManageMaterial } from './roles.js';
+import { canManageRepertoire } from './roles.js';
 import { optionLists } from './part-options.js';
 
 let scope = 'all';
 let query = '';
 let genre = '';
-const canManageScores = state => !state.offline && canManageMaterial(state.member.role);
+const canManageScores = state => !state.offline && canManageRepertoire(state.member.role);
 const comparePart = new Intl.Collator('es',{ numeric:true, sensitivity:'base' }).compare;
 const byScorePart = (a,b) => comparePart(a.instrument,b.instrument) || comparePart(a.voice,b.voice) || comparePart(a.name,b.name);
 
@@ -20,7 +20,7 @@ export function repertoire(content, ctx, id, action) {
   if (id === 'reemplazo') return replacement(content,ctx,action);
   if (id) return workPage(content,ctx,id);
   const { state } = ctx;
-  const management = canManageMaterial(state.member.role);
+  const management = canManageRepertoire(state.member.role);
   const currentScope = () => management ? scope : 'mine';
   const genres = [...new Set(state.data.works.map(work => work.genre).filter(Boolean))].sort((a,b) => a.localeCompare(b,'es'));
   if (!genres.includes(genre)) genre = '';
@@ -212,12 +212,38 @@ function validation(content,ctx) {
   const works = ctx.state.data.works.map(work => ({ ...work, scores:work.scores.filter(file => !file.approved) }))
     .filter(work => work.scores.length);
   const files = works.flatMap(work => work.scores);
-  content.innerHTML = previous + header('Validar partituras','Revisión de distribución','',
+  const batchAction = files.length ? button('Validar lote completo','primary','type="button" id="approve-batch"') : '';
+  content.innerHTML = previous + header('Validar partituras','Revisión de distribución',batchAction,
     files.length + (files.length === 1 ? ' PDF pendiente' : ' PDF pendientes')) + (files.length ? '<div class="stack">' + works.map(work =>
       '<section class="card stack">' + sectionTitle(work.title) + '<div class="row-list">' +
       work.scores.map(file => '<div class="validation-file"><p class="muted">' + esc(file.name) + '</p>' + scoreRow(file,ctx) + '</div>').join('') +
       '</div></section>').join('') + '</div>' : empty('No hay partituras pendientes de validación.'));
   bindScores(content,ctx,files,() => validation(content,ctx));
+  const batch = content.querySelector('#approve-batch');
+  if (!batch) return;
+  batch.onclick = async () => {
+    const controls = [batch,...content.querySelectorAll('[data-approve], [data-discard]')];
+    if (controls.some(control => control.disabled)) return;
+    for (const control of controls) control.disabled = true;
+    const route = location.hash;
+    const account = ctx.state.member.id;
+    const publication = files.length === 1 ? 'Se publicará el PDF pendiente' : 'Se publicarán los ' + files.length + ' PDF pendientes';
+    const replacementNotice = files.some(file => file.replaces_id) ? ' Las versiones sustituidas pasarán al historial.' : '';
+    try {
+      if (!await ctx.confirmAction('¿Validar el lote completo?',
+        publication + ' según su instrumento y voz.' + replacementNotice,'Validar lote')) return;
+      const { approved } = await ctx.api('/scores/approve','PUT',{ ids:files.map(file => file.id) },30000);
+      ctx.toast(approved ? approved + (approved === 1 ? ' partitura publicada' : ' partituras publicadas') :
+        'El lote ya estaba validado');
+      await ctx.refresh();
+      if (location.hash === route && ctx.state.member?.id === account) validation(content,ctx);
+    } catch (error) {
+      ctx.networkFailure(error);
+      ctx.toast(error.status === 404 ? error.message + ' Actualiza la página para revisar los PDF pendientes.' : error.message);
+    } finally {
+      for (const control of controls) control.disabled = false;
+    }
+  };
 }
 
 function workPage(content,ctx,id) {
@@ -228,7 +254,7 @@ function workPage(content,ctx,id) {
     content.innerHTML = previous + empty('Obra no encontrada.');
     return;
   }
-  const manager = canManageMaterial(state.member.role);
+  const manager = canManageRepertoire(state.member.role);
   const current = work.scores.filter(file => manager ? !file.archived : matchesScore(file,state.member)).sort(byScorePart);
   const archived = manager ? work.scores.filter(file => file.archived).sort(byScorePart) : [];
   const expanded = new Set([...content.querySelectorAll('.score-disclosure[open]')].map(item => item.dataset.score));

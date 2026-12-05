@@ -1,6 +1,6 @@
 import { actionLink, back, bindForm, button, dayKey, displayTime, empty, errorRegion, esc, field, header,
   icon, options, row, sectionTitle } from './ui.js';
-import { canManage } from './roles.js';
+import { canTakeAttendance } from './roles.js';
 
 const columns = [
   ['yes','Asistirán'], ['no','No asistirán'], ['unconfirmed','Sin confirmar'],
@@ -48,7 +48,7 @@ function breakdown(groups) {
 
 export function attendanceReportPage(content, ctx) {
   const previous = back('Gestión','#/gestion');
-  if (!canManage(ctx.state.member.role) || ctx.state.offline) {
+  if (!canTakeAttendance(ctx.state.member.role) || ctx.state.offline) {
     content.innerHTML = previous + empty('Consultar el informe requiere permisos de gestión y conexión.');
     return;
   }
