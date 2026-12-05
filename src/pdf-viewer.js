@@ -12,7 +12,7 @@ export function showPdfViewer(file,ctx) {
   const dialog = document.createElement('dialog');
   dialog.className = 'pdf-viewer';
   dialog.setAttribute('aria-labelledby','pdf-viewer-title');
-  dialog.innerHTML = '<header class="pdf-viewer-head"><div><h2 id="pdf-viewer-title">' + esc(file.title || file.name) +
+  dialog.innerHTML = '<div class="pdf-viewer-frame"><header class="pdf-viewer-head"><div><h2 id="pdf-viewer-title">' + esc(file.title || file.name) +
     '</h2><p class="muted">' + esc([file.instrument,file.voice].filter(Boolean).join(' · ')) + '</p></div>' +
     '<button type="button" class="button quiet" data-close aria-label="Cerrar visor">' + icon('close') + 'Cerrar</button></header>' +
     '<div class="pdf-toolbar" role="group" aria-label="Controles de la partitura">' +
@@ -22,20 +22,53 @@ export function showPdfViewer(file,ctx) {
     '<button type="button" class="button quiet" data-out aria-label="Reducir zoom" disabled>−</button>' +
     '<button type="button" class="button quiet" data-fit disabled>Ajustar</button>' +
     '<button type="button" class="button quiet" data-in aria-label="Ampliar zoom" disabled>+</button>' +
+    '<button type="button" class="button secondary" data-fullscreen aria-label="Pantalla completa" title="Pantalla completa">' +
+    icon('expand') + '<span>Pantalla completa</span></button>' +
     '<button type="button" class="button secondary" data-download aria-label="Descargar partitura" disabled>' + icon('download') + '<span>Descargar</span></button></div>' +
     '<p class="pdf-feedback muted" role="status">Cargando partitura…</p><div class="pdf-paper" tabindex="0" aria-label="Partitura">' +
-    '<canvas role="img" aria-label="Página de la partitura"></canvas></div>';
+    '<canvas role="img" aria-label="Página de la partitura"></canvas></div></div>';
   document.body.append(dialog);
   const origin = document.activeElement;
   const paper = dialog.querySelector('.pdf-paper');
+  const frame = dialog.querySelector('.pdf-viewer-frame');
+  const fullscreen = dialog.querySelector('[data-fullscreen]');
   const canvas = dialog.querySelector('canvas');
   const feedback = dialog.querySelector('.pdf-feedback');
   const controls = Object.fromEntries(['prev','next','out','fit','in','download','page'].map(name => [name,dialog.querySelector('[data-' + name + ']')]));
   let closed = false, documentPdf, loading, rendering, pageNumber = 1, zoom = 1;
+  let drawing = false, renderedWidth = 0, nativeFullscreen = false;
+  const resize = new ResizeObserver(() => {
+    if (!drawing && paper.clientWidth !== renderedWidth) render();
+  });
+  function setExpanded(expanded) {
+    dialog.classList.toggle('expanded',expanded);
+    const label = expanded ? 'Salir de pantalla completa' : 'Pantalla completa';
+    fullscreen.setAttribute('aria-label',label);
+    fullscreen.title = label;
+    fullscreen.innerHTML = icon(expanded ? 'collapse' : 'expand') + '<span>' + label + '</span>';
+  }
+  function syncFullscreen() {
+    if (document.fullscreenElement === frame) nativeFullscreen = true;
+    else if (nativeFullscreen) {
+      nativeFullscreen = false;
+      setExpanded(false);
+    }
+  }
+  async function toggleFullscreen() {
+    if (dialog.classList.contains('expanded')) {
+      if (document.fullscreenElement === frame) await document.exitFullscreen().catch(() => {});
+      setExpanded(false);
+    } else {
+      setExpanded(true);
+      if (document.fullscreenEnabled && !document.fullscreenElement) await frame.requestFullscreen().catch(() => {});
+    }
+  }
   const close = () => {
     if (closed) return;
     closed = true;
     rendering?.cancel();
+    resize.disconnect();
+    document.removeEventListener('fullscreenchange',syncFullscreen);
     loading?.destroy().catch(() => {});
     dialog.close();
     dialog.remove();
@@ -48,8 +81,16 @@ export function showPdfViewer(file,ctx) {
   window.addEventListener('hashchange',close);
   window.addEventListener('calvario:private-cleared',close);
   dialog.addEventListener('close',close,{once:true});
+  dialog.addEventListener('cancel',event => {
+    if (!dialog.classList.contains('expanded')) return;
+    event.preventDefault();
+    toggleFullscreen();
+  });
+  document.addEventListener('fullscreenchange',syncFullscreen);
+  fullscreen.onclick = toggleFullscreen;
   dialog.querySelector('[data-close]').onclick = close;
   dialog.showModal();
+  resize.observe(paper);
   function ready(busy) {
     controls.prev.disabled = busy || pageNumber <= 1;
     controls.next.disabled = busy || pageNumber >= documentPdf.numPages;
@@ -58,13 +99,15 @@ export function showPdfViewer(file,ctx) {
     controls.fit.disabled = busy;
   }
   async function render() {
-    if (closed || !documentPdf) return;
+    if (closed || !documentPdf || drawing) return;
+    drawing = true;
+    renderedWidth = paper.clientWidth;
     ready(true);
     try {
       const page = await documentPdf.getPage(pageNumber);
       if (closed) return;
       const base = page.getViewport({scale:1});
-      const fit = Math.max(120,paper.clientWidth - 24) / base.width;
+      const fit = Math.max(120,renderedWidth - 24) / base.width;
       const viewport = page.getViewport({scale:fit * zoom});
       const pixels = Math.min(devicePixelRatio || 1,2,Math.sqrt(5000000 / (viewport.width * viewport.height)));
       canvas.width = Math.floor(viewport.width * pixels);
@@ -82,7 +125,13 @@ export function showPdfViewer(file,ctx) {
       paper.scrollTo(0,0);
     } catch (error) {
       if (!closed) { feedback.hidden = false; feedback.textContent = 'No se ha podido mostrar esta página. Puedes descargar la partitura.'; }
-    } finally { if (!closed) ready(false); }
+    } finally {
+      drawing = false;
+      if (!closed) {
+        ready(false);
+        if (paper.clientWidth !== renderedWidth) render();
+      }
+    }
   }
   controls.prev.onclick = () => { pageNumber--; render(); };
   controls.next.onclick = () => { pageNumber++; render(); };

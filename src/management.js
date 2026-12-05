@@ -9,7 +9,7 @@ const manager = state => !state.offline && canManage(state.member.role);
 const accessStatus = { active:'Activo',pending:'Pendiente',rejected:'Rechazado',inactive:'De baja' };
 const eventRoute = id => '#/calendario/' + id;
 const membersRoute = '#/gestion/miembros';
-const editableMember = member => member.status === 'active' && !canManage(member.role);
+const editableMember = member => member.status === 'active';
 export const hasManagementTools = state => !state.offline &&
   (canManageMaterial(state.member.role) || canManageEvents(state.member.role) ||
     canTakeAttendance(state.member.role) || canManageRepertoire(state.member.role));
@@ -132,9 +132,10 @@ export async function management(content, ctx, mode, action) {
         button('Aprobar','primary','data-choice="active"' +
           (member.requires_email_verification && !member.email_verified_at ? ' disabled' : '')) +
         '</div>' + errorRegion + '</form>' : '') +
-      (member.id !== ctx.state.member.id ? '<details class="member-menu"><summary aria-label="Acciones de ' + esc(member.name) + '"><span aria-hidden="true">⋯</span></summary><div class="member-menu-panel">' +
+      '<details class="member-menu"><summary aria-label="Acciones de ' + esc(member.name) + '"><span aria-hidden="true">⋯</span></summary><div class="member-menu-panel">' +
         (!isRequest && editableMember(member) ? '<a href="' + membersRoute + '/' + member.id + '">' + icon('pencil') + 'Editar ficha</a>' : '') +
-        '<form data-delete="' + esc(member.id) + '">' + errorRegion + button('Eliminar usuario','member-delete') + '</form></div></details>' : '') +
+        (member.id !== ctx.state.member.id ? '<form data-delete="' + esc(member.id) + '">' + errorRegion +
+          button('Eliminar usuario','member-delete') + '</form>' : '') + '</div></details>' +
       '</article>').join('') + '</div>' :
     empty(isRequest ? 'No hay solicitudes pendientes.' : 'No hay componentes en el directorio.'));
   const search = content.querySelector('[name="query"]');
@@ -143,7 +144,7 @@ export async function management(content, ctx, mode, action) {
     let visible = 0;
     content.querySelectorAll('[data-member]').forEach((card,index) => {
       const person = listed[index];
-      card.hidden = !normalize([person.name,person.email,person.instrument,person.voice].join(' ')).includes(query);
+      card.hidden = !normalize([person.name,person.email,person.instrument,person.voice,person.secondary_voice].join(' ')).includes(query);
       if (!card.hidden) visible++;
     });
     content.querySelector('#member-count').textContent = query ? visible + ' de ' + listed.length + ' miembros' : listed.length + ' miembros';
@@ -191,11 +192,11 @@ function memberEditor(content, ctx, member = null) {
     '<form id="member-details" class="card stack">' +
     (!member ? '<p class="muted">El miembro aparecerá al pasar lista. Puede añadirse sin correo ni cuenta.</p>' : '') +
     field('name','Nombre y apellidos','required maxlength="120"',member?.name) + '<div class="field-grid">' +
-    musicalFields(ctx.state.data.catalogValues,member) + '</div>' + errorRegion +
+    musicalFields(ctx.state.data.catalogValues,member,true) + '</div>' + errorRegion +
     '<div class="actions">' + button(member ? 'Guardar cambios' : 'Añadir miembro') + '</div></form>' +
-    (member ? '<form id="member-deactivate" class="card stack">' + errorRegion + '<div class="actions">' +
+    (member && !canManage(member.role) ? '<form id="member-deactivate" class="card stack">' + errorRegion + '<div class="actions">' +
       button('Dar de baja','secondary') + '</div></form>' : '') +
-    (member?.email ? '<form id="member-role" class="card stack"><h2>Rol y permisos</h2>' +
+    (member?.email && !canManage(member.role) ? '<form id="member-role" class="card stack"><h2>Rol y permisos</h2>' +
       '<label for="member-role-value">Rol</label><select id="member-role-value" name="role">' + options(Object.fromEntries(memberRoles.map(value => [value,role[value]])),member.role) +
       '</select><p class="muted" id="member-role-access" aria-live="polite"></p>' + errorRegion +
       '<div class="actions">' + button('Guardar rol','secondary') + '</div></form>' : '');
@@ -205,8 +206,8 @@ function memberEditor(content, ctx, member = null) {
     ctx.toast(member ? 'Ficha actualizada' : 'Miembro añadido');
     ctx.go(membersRoute);
   });
-  if (member?.email) {
-    const form = content.querySelector('#member-role');
+  const form = content.querySelector('#member-role');
+  if (form) {
     const summary = form.querySelector('#member-role-access');
     const access = [
       ['Eventos',canManageEvents], ['Cuotas (pendiente)',value => duesRoles.includes(value)],
@@ -228,7 +229,8 @@ function memberEditor(content, ctx, member = null) {
       ctx.go(membersRoute);
     });
   }
-  if (member) bindForm(content.querySelector('#member-deactivate'),async () => {
+  const deactivate = content.querySelector('#member-deactivate');
+  if (deactivate) bindForm(deactivate,async () => {
     if (!await ctx.confirmAction('¿Dar de baja a este miembro?',
       member.name + ' dejará de aparecer en las listas nuevas y se conservará su asistencia registrada.', 'Dar de baja')) return;
     await ctx.api(endpoint + '/deactivate','POST',{});
@@ -253,6 +255,21 @@ function audienceFields(members) {
     '</div></details></div></fieldset>';
 }
 
+function repertoireFields(works,current) {
+  if (!works.length) return '<fieldset class="stack"><legend>Repertorio del evento</legend>' +
+    '<p class="muted">Añade obras al repertorio de la banda para poder seleccionarlas aquí.</p></fieldset>';
+  return '<fieldset class="stack"><legend>Repertorio del evento</legend>' +
+    '<details class="audience-options"' + (current.size ? ' open' : '') + '><summary>Elegir marchas' +
+    ' <span class="muted" data-repertoire-count></span></summary><div class="stack">' +
+    '<label>Buscar marchas<input type="search" data-repertoire-search autocomplete="off"></label>' +
+    '<p class="muted">Las marchas aparecen en el orden de selección.</p><div class="repertoire-picker stack">' +
+    works.map(work => '<label class="choice"><input type="checkbox" data-event-work value="' + esc(work.id) + '"' +
+      (current.has(work.id) ? ' checked' : '') + '><span>' + esc(work.title) +
+      (work.audio_name || work.youtube ? '<span class="muted"> · ' +
+        [work.audio_name && 'Audio',work.youtube && 'YouTube'].filter(Boolean).join(' y ') + '</span>' : '') + '</span></label>').join('') +
+    '</div><p data-repertoire-empty class="muted" hidden>No hay marchas que coincidan.</p></div></details></fieldset>';
+}
+
 export async function eventEditor(content, ctx, id) {
   const creating = id === 'nuevo';
   if (ctx.state.offline || !canManageEvents(ctx.state.member.role)) {
@@ -262,16 +279,17 @@ export async function eventEditor(content, ctx, id) {
   const href = creating ? '#/calendario' : eventRoute(id);
   const previous = back(creating ? 'Calendario' : 'Evento',href);
   content.innerHTML = previous + header(creating ? 'Nuevo evento' : 'Editar evento') + '<p role="status">Cargando…</p>';
-  const audience = creating ? await ctx.api('/events/audience') : null;
-  let detail;
-  if (!creating) {
-    detail = await ctx.api('/events/' + id);
-    if (detail.event.cancelled) {
-      content.innerHTML = previous + empty('El evento está cancelado.');
-      return;
-    }
+  const [audience,detail,{works}] = await Promise.all([
+    creating ? ctx.api('/events/audience') : null,
+    creating ? null : ctx.api('/events/' + id),
+    ctx.api('/events/repertoire-options'),
+  ]);
+  if (detail?.event.cancelled) {
+    content.innerHTML = previous + empty('El evento está cancelado.');
+    return;
   }
   const event = detail?.event ?? {};
+  const repertoire = new Set((detail?.repertoire ?? []).map(work => work.id));
   content.innerHTML = previous + header(creating ? 'Nuevo evento' : 'Editar evento','Los horarios se guardan en la hora de Madrid.') +
     '<div class="event-layout"><form class="card stack" id="event-form"><h2>Convocatoria</h2>' +
     field('title','Título','required maxlength="120"',event.title) +
@@ -287,6 +305,7 @@ export async function eventEditor(content, ctx, id) {
     field('meeting','Punto de encuentro','maxlength="200"',event.meeting) +
     area('description','Descripción','maxlength="3000"',event.description) +
     (audience ? audienceFields(audience.members) : '') +
+    repertoireFields(works,repertoire) +
     '<label class="choice"><input type="checkbox" name="reminder"' + (event.reminder_minutes != null ? ' checked' : '') +
     '><span>Enviar recordatorio en Avisos</span></label>' +
     '<div id="reminder-minutes">' + field('minutes','Minutos de antelación','type="number" min="1" max="10080" required',event.reminder_minutes ?? 120) +
@@ -300,6 +319,28 @@ export async function eventEditor(content, ctx, id) {
       '<section class="card stack"><h2>Cancelar convocatoria</h2><p class="muted">El evento seguirá en el calendario y se publicará un aviso.</p>' +
       '<form id="cancel">' + errorRegion + button('Cancelar evento','secondary') + '</form></section>') + '</div></div>';
   const form = content.querySelector('#event-form');
+  const repertoireSearch = form.querySelector('[data-repertoire-search]');
+  if (repertoireSearch) {
+    const choices = [...form.querySelectorAll('[data-event-work]')];
+    const status = form.querySelector('[data-repertoire-count]');
+    const count = () => { status.textContent = '(' + repertoire.size + ')'; };
+    for (const box of choices) box.onchange = () => {
+      if (box.checked) repertoire.add(box.value);
+      else repertoire.delete(box.value);
+      count();
+    };
+    repertoireSearch.oninput = () => {
+      const query = normalize(repertoireSearch.value);
+      let found = false;
+      for (const [index,box] of choices.entries()) {
+        const visible = normalize(works[index].title + ' ' + works[index].authors).includes(query);
+        box.closest('label').hidden = !visible;
+        found ||= visible;
+      }
+      form.querySelector('[data-repertoire-empty]').hidden = found;
+    };
+    count();
+  }
   if (creating) {
     const audienceMode = form.elements.audience_mode;
     audienceMode.onchange = () => { form.querySelector('#event-audience').hidden = audienceMode.value === 'all'; };
@@ -323,7 +364,8 @@ export async function eventEditor(content, ctx, id) {
       throw new Error('Selecciona al menos un miembro o un grupo de instrumentos.');
     }
     const saved = await ctx.api(creating ? '/events' : '/events/' + id,creating ? 'POST' : 'PUT',{
-      ...input, audience, version:event.version, roll_call:form.elements.roll_call.checked, reminder_minutes:input.reminder ? Number(input.minutes) : null,
+      ...input, audience, repertoire:[...repertoire], version:event.version,
+      roll_call:form.elements.roll_call.checked, reminder_minutes:input.reminder ? Number(input.minutes) : null,
     });
     await ctx.refresh();
     ctx.toast('Evento guardado');

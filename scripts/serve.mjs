@@ -44,7 +44,7 @@ export function createAppServer(database, { sendMail = createMail(), accountCloc
     }
     const expectedOrigin = external?.origin ?? 'http://' + host;
     response.setHeader('Content-Security-Policy', "default-src 'self'; " + googleSources +
-      "style-src 'self'; img-src 'self'; object-src 'none'; base-uri 'none'; frame-ancestors 'none'; form-action 'self'");
+      "style-src 'self'; img-src 'self'; media-src blob:; object-src 'none'; base-uri 'none'; frame-ancestors 'none'; form-action 'self'");
     if (authDomain) response.setHeader('Cross-Origin-Opener-Policy','same-origin-allow-popups');
     response.setHeader('X-Content-Type-Options', 'nosniff');
     response.setHeader('Referrer-Policy', 'no-referrer');

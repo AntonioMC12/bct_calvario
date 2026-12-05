@@ -28,7 +28,7 @@ test('la migración conserva las membresías activas y las solicitudes de v1', a
     db.exec("INSERT INTO presence VALUES ('e','a','present','a','2026-11-24');");
     db.close();
     db = openDatabase(filename);
-    assert.equal(db.prepare('PRAGMA user_version').get().user_version,11);
+    assert.equal(db.prepare('PRAGMA user_version').get().user_version,13);
     assert.equal(db.prepare('PRAGMA foreign_keys').get().foreign_keys,1);
     const rows = db.prepare('SELECT status, email_verified_at, requires_email_verification FROM members ORDER BY id').all();
     assert.deepEqual(rows.map(row => [row.status,row.email_verified_at,row.requires_email_verification]),
@@ -63,8 +63,9 @@ test('SQLite conserva la sesión del Encargado de Voz al migrarlo a Director Mus
     `);
     db.close();
     db = openDatabase(filename);
-    const account = db.prepare('SELECT role FROM members JOIN sessions ON members.id = sessions.member_id').get();
+    const account = db.prepare('SELECT role, secondary_voice FROM members JOIN sessions ON members.id = sessions.member_id').get();
     assert.equal(account.role,'musical_director');
+    assert.equal(account.secondary_voice,'');
     assert.equal(db.prepare('PRAGMA foreign_key_check').get(),undefined);
   } finally {
     if (db?.isOpen) db.close();

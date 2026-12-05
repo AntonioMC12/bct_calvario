@@ -28,13 +28,14 @@ await Promise.all([
   mkdir(join(shared,'src'),{ recursive:true }),
 ]);
 const src = ['access.js','connection.js','events.js','google.js','main.js','management.js','material.js','part-options.js','parts.js','push.js',
-  'repertoire.js','pdf-viewer.js','report.js','roles.js','storage.js','styles.css','theme.js','time.js','ui.js'];
+  'repertoire.js','recordings.js','pdf-viewer.js','report.js','roles.js','storage.js','styles.css','theme.js','time.js','ui.js'];
 const assets = ['escudo.png','escudo_calvario_vector.svg','icon-192.png','icon-512.png','google-g.png','login-hero.jpg','inter.woff2','cinzel.woff2',
   'plus-jakarta-sans.woff2','inter-LICENSE.txt','cinzel-LICENSE.txt','plus-jakarta-sans-LICENSE.txt'];
-const domain = ['account-mail','api','catalog-values','events','formations','google','http','material','members','music','push','schema-version','security','store'];
+const domain = ['account-mail','api','catalog-values','events','formations','google','http','material','members','music','push','recordings',
+  'schema-version','security','store'];
 const html = await readFile('index.html','utf8');
 const csp = "default-src 'self'; script-src 'self' 'wasm-unsafe-eval' https://www.gstatic.com https://apis.google.com; " +
-  "style-src 'self'; img-src 'self'; font-src 'self'; object-src 'none'; base-uri 'none'; form-action 'self'; " +
+  "style-src 'self'; img-src 'self'; font-src 'self'; media-src blob:; object-src 'none'; base-uri 'none'; form-action 'self'; " +
   "frame-src https://www.google.com/maps https://*.firebaseapp.com https://apis.google.com https://accounts.google.com; " +
   "connect-src 'self' https://identitytoolkit.googleapis.com https://securetoken.googleapis.com https://*.firebaseapp.com " + edge.origin;
 const postgresSql = await Promise.all([
@@ -47,6 +48,8 @@ const postgresSql = await Promise.all([
   readFile('server/postgres/007-material-quantity.sql','utf8'),
   readFile('server/postgres/008-event-audiences-and-roles.sql','utf8'),
   readFile('server/postgres/009-band-roles.sql','utf8'),
+  readFile('server/postgres/010-secondary-voice.sql','utf8'),
+  readFile('server/postgres/011-recordings-and-event-repertoire.sql','utf8'),
 ]);
 const migration = sql => 'BEGIN;\nSELECT pg_advisory_xact_lock(741697124518);\n' + sql + '\nCOMMIT;\n';
 

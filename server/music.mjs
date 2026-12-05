@@ -6,6 +6,7 @@ import { PDFDocument } from 'pdf-lib';
 import { digest } from './security.mjs';
 import { requireThat, text } from './http.mjs';
 import { audit, eventById, visibleEvent } from './events.mjs';
+import { listWorks } from './recordings.mjs';
 import { canManageEvents, canManageRepertoire } from '../src/roles.js';
 import { samePart } from '../src/parts.js';
 import { transaction } from './store.mjs';
@@ -24,10 +25,10 @@ export async function catalog(db, member) {
     ORDER BY f.instrument, f.voice, f.name, f.id
   `).all(Number(management));
   const byWork = Map.groupBy(scores.filter(file => scoreAllowed(file,member)), file => file.work_id);
-  const works = await db.prepare('SELECT * FROM works ORDER BY lower(title), title').all();
+  const works = await listWorks(db);
   return works
     .map(work => ({ ...work, scores: byWork.get(work.id) ?? [] }))
-    .filter(work => work.scores.length || management);
+    .filter(work => work.scores.length || work.audio_name || work.youtube || management);
 }
 
 export async function saveWork(db, input, id = null) {
@@ -144,11 +145,14 @@ async function* zipScores(db, member, files) {
     if (error) zipError = error;
     else chunks.push(chunk);
   });
-  const read = db.prepare(`SELECT f.*, ${archived}, m.role, m.instrument AS member_instrument, m.voice AS member_voice
+  const read = db.prepare(`SELECT f.*, ${archived}, m.role, m.instrument AS member_instrument, m.voice AS member_voice,
+    m.secondary_voice
     FROM files f JOIN members m ON m.id = ? AND m.status = 'active' WHERE f.id = ?`);
   for (const [index,selected] of files.entries()) {
     const file = await read.get(member.id,selected.id);
-    if (!file || !currentScore(file) || !scoreAllowed(file,{ role:file.role,instrument:file.member_instrument,voice:file.member_voice })) {
+    if (!file || !currentScore(file) || !scoreAllowed(file,{
+      role:file.role,instrument:file.member_instrument,voice:file.member_voice,secondary_voice:file.secondary_voice,
+    })) {
       throw new Error('Las partituras disponibles cambiaron durante la descarga.');
     }
     const entry = new ZipPassThrough(archiveName(file,index));

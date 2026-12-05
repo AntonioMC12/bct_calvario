@@ -1,6 +1,7 @@
 import { area, attendanceBadge, back, bindForm, button, dateOnly, dayKey, displayHour, displayTime, empty, errorRegion, esc, eventCard, field, fullDate,
   header, icon, instrument, intention, normalize, options, otherIntention, pill, presence, row, sectionTitle, segment, timeRange } from './ui.js';
 import { canManage, canManageEvents, canTakeAttendance } from './roles.js';
+import { bindRecordings, recordingControls } from './recordings.js';
 
 const today = () => dayKey(new Date());
 let selected = today();
@@ -134,6 +135,7 @@ export async function eventPage(content, ctx, id, action) {
   const map = encodeURIComponent([event.location,event.town].filter(Boolean).join(', '));
   const responses = (counts.yes ?? 0) + ' asistirán · ' + (counts.no ?? 0) + ' no asistirán · ' + (counts.unset ?? 0) + ' sin confirmar';
   const canEdit = !state.offline && canManageEvents(state.member.role) && !event.cancelled;
+  const repertoire = detail?.repertoire ?? [];
   const rollAction = !rollManager(state) || event.cancelled || !event.roll_call ? '' : open ?
     '<div class="event-roll-status">' + icon('clock') + '<div><strong>Pasar lista</strong>' +
     '<p>Se abre a las <time datetime="' + esc(event.starts) + '">' + displayHour(event.starts) + '</time></p></div></div>' :
@@ -175,10 +177,15 @@ export async function eventPage(content, ctx, id, action) {
     row('Asistentes',responses,href + '/asistentes','users') +
     (manager(state) ? row('Corregir intención','Revisar respuestas y motivos',href + '/corregir','perfil') +
       row('Formación','Editar posiciones y plantillas',href + '/formacion','grid') : '') +
-    '</div>' : '') + '</div>' + (detail ? '<section class="card stack event-documents"><h2>' + icon('folder') + 'Documentación</h2>' +
+    '</div>' : '') + '</div>' + (detail ? '<div class="stack">' + (repertoire.length ?
+      '<section class="card stack"><h2>Repertorio del evento</h2><ol class="event-repertoire">' +
+      repertoire.map(work => '<li><div class="stack"><h3>' + esc(work.title) + '</h3>' +
+        recordingControls(work,state.offline) + '</div></li>').join('') + '</ol></section>' : '') +
+    '<section class="card stack event-documents"><h2>' + icon('folder') + 'Documentación</h2>' +
     (detail.attachments.length ? '<div class="row-list">' + detail.attachments.map(file => row(file.name,'PDF','/api/files/' + file.id,'file')).join('') + '</div>' :
       '<p class="muted">Sin documentos adjuntos.</p>') +
-    '</section>' : '') + '</div></div>';
+    '</section></div>' : '') + '</div></div>';
+  bindRecordings(content,ctx);
   content.querySelector('#discard')?.addEventListener('click', () => {
     ctx.setPending(id,null);
     ctx.render();

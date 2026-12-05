@@ -69,6 +69,7 @@ test('importa SQLite con PDF, identidad e historial y deja fuera los accesos tem
   const password = 'Demo-migracion-732';
   const now = new Date().toISOString();
   const score = samplePdf();
+  const audio = Buffer.from('524946462600000057415645666d74201000000001000100401f0000803e00000200100064617461020000000000','hex');
   let server;
   try {
     const user = source.prepare(`
@@ -85,6 +86,8 @@ test('importa SQLite con PDF, identidad e historial y deja fuera los accesos tem
     source.prepare("INSERT INTO event_members VALUES ('event','musician')").run();
     source.prepare("INSERT INTO intentions VALUES ('event','musician','yes','',1,'musician',?,NULL)").run(now);
     source.prepare("INSERT INTO works VALUES ('score','Obra','Autor','Marcha')").run();
+    source.prepare("INSERT INTO work_recordings VALUES ('score','','marcha.wav','audio/wav',?,?)").run(audio,digest(audio));
+    source.prepare("INSERT INTO event_repertoire VALUES ('event','score',0)").run();
     source.prepare(`INSERT INTO files(id,work_id,name,instrument,voice,content,digest,approved)
       VALUES ('file','score','partitura.pdf','Corneta','',?,?,1)`).run(score,digest(score));
     source.prepare("INSERT INTO material_items(id,code,name,category,condition,notes) VALUES ('material','MAT-01','Tuba ficticia','Instrumentos','usable','')").run();
@@ -107,6 +110,9 @@ test('importa SQLite con PDF, identidad e historial y deja fuera los accesos tem
     assert.equal(counts.files,1);
     assert.equal(counts.intentions,1);
     assert.equal(counts.event_members,1);
+    assert.equal(counts.work_recordings,1);
+    assert.equal(counts.event_repertoire,1);
+    assert.deepEqual((await db.prepare("SELECT content FROM work_recordings WHERE work_id = 'score'").get()).content,audio);
     assert.deepEqual(await db.prepare("SELECT restricted, created_by FROM events WHERE id = 'event'").get(),
       { restricted:1,created_by:'admin' });
     assert.equal(counts.material_requests,1);

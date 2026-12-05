@@ -9,7 +9,7 @@ export { postgresStore };
 const adapters = new WeakMap();
 const postgresMigrations = [
   '001-initial.sql', '002-roster-members.sql', '003-management-material-scores.sql', '004-event-roll-call.sql', '005-instrument-voices.sql', '006-material-requests.sql', '007-material-quantity.sql',
-  '008-event-audiences-and-roles.sql', '009-band-roles.sql',
+  '008-event-audiences-and-roles.sql', '009-band-roles.sql', '010-secondary-voice.sql', '011-recordings-and-event-repertoire.sql',
 ];
 
 export function sqliteStore(database) {

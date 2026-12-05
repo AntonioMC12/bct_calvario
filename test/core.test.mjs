@@ -32,7 +32,7 @@ function client() {
     if (response.headers.has('set-cookie')) cookie = response.headers.get('set-cookie').split(';')[0];
     const type = response.headers.get('content-type') || '';
     const data = type.startsWith('application/json') ? await response.json() :
-      type === 'application/zip' ? new Uint8Array(await response.arrayBuffer()) : await response.text();
+      type === 'application/zip' || type.startsWith('audio/') ? new Uint8Array(await response.arrayBuffer()) : await response.text();
     return { status: response.status, type, data };
   };
 }
@@ -415,21 +415,82 @@ test('el ZIP y los enlaces directos aplican instrumento, voz y versión vigente'
   });
   assert.equal(pending.status,201);
   const batch = '/scores/approve';
-  const ids = [replacement.data.id,pending.data.id];
-  assert.equal((await musician(batch,'PUT',{ ids })).status,403);
+  const batchIds = [replacement.data.id,pending.data.id];
+  assert.equal((await musician(batch,'PUT',{ ids:batchIds })).status,403);
   assert.equal((await director(batch,'PUT',{ ids:[] })).status,422);
-  assert.equal((await director(batch,'PUT',{ ids:[...ids,discarded.data.id] })).status,404);
+  assert.equal((await director(batch,'PUT',{ ids:[...batchIds,discarded.data.id] })).status,404);
   assert.equal((await musician('/files/' + own)).status,200);
-  for (const id of ids) assert.equal((await musician('/files/' + id)).status,404);
-  const published = await admin(batch,'PUT',{ ids });
+  for (const id of batchIds) assert.equal((await musician('/files/' + id)).status,404);
+  const published = await admin(batch,'PUT',{ ids:batchIds });
   assert.equal(published.status,200);
   assert.equal(published.data.approved,2);
-  assert.equal((await director(batch,'PUT',{ ids })).data.approved,0);
+  assert.equal((await director(batch,'PUT',{ ids:batchIds })).data.approved,0);
   assert.equal((await musician('/files/' + pending.data.id)).status,200);
   assert.equal((await musician('/files/' + own)).status,404);
   assert.deepEqual((await lookup()).map(file => file.id),[replacement.data.id]);
   assert.equal((await director('/files/' + own)).status,200);
   assert.equal((await director(replace,'POST',{ name:'otra-version.pdf',content })).status,409);
+
+  const member = '/management/members/' + ids.musician;
+  const profile = { name:'Cuenta musician',instrument:'Corneta',voice:'Primera' };
+  assert.equal((await musician(member,'PUT',{ ...profile,secondary_voice:'Segunda' })).status,403);
+  assert.equal((await director(member,'PUT',{ ...profile,secondary_voice:'PRÍMERA' })).status,422);
+  assert.equal((await director(member,'PUT',{ ...profile,secondary_voice:'Segunda' })).status,200);
+  assert.equal((await musician('/dashboard')).data.member.secondary_voice,'Segunda');
+  assert.deepEqual(new Set((await lookup()).map(file => file.id)),new Set([replacement.data.id,otherVoice]));
+  assert.equal((await musician('/files/' + otherVoice)).status,200);
+  assert.equal((await musician('/files/' + otherInstrument)).status,404);
+  const both = await musician('/scores/export','POST',{ ids:[replacement.data.id,otherVoice] });
+  assert.equal(both.status,200);
+  assert.equal(Object.keys(unzipSync(both.data)).length,2);
+  assert.equal((await director(member,'PUT',profile)).status,200);
+  assert.equal((await musician('/dashboard')).data.member.secondary_voice,'Segunda');
+  assert.equal((await director(member,'PUT',{ ...profile,secondary_voice:'' })).status,200);
+  assert.equal((await musician('/files/' + otherVoice)).status,404);
+});
+
+test('graba audio privado y YouTube en obras y enlaza un repertorio a la convocatoria', async () => {
+  const first = await director('/works','POST',{ title:'Marcha con audio',authors:'Autoría de prueba' });
+  const second = await director('/works','POST',{ title:'Marcha con vídeo',authors:'Autoría de prueba' });
+  assert.equal(first.status,201);
+  assert.equal(second.status,201);
+  const audio = Buffer.from('524946462600000057415645666d74201000000001000100401f0000803e00000200100064617461020000000000','hex');
+  const recording = '/works/' + first.data.id + '/recording';
+  const youtube = 'https://youtu.be/abcd1234XYZ?si=prueba';
+  assert.equal((await musician(recording,'PUT',{ youtube })).status,403);
+  assert.equal((await director(recording,'PUT',{ youtube:'https://youtube.com.example.invalid/watch?v=abcd1234XYZ' })).status,422);
+  assert.equal((await director(recording,'PUT',{ name:'audio.wav',content:'JVBERi0xLjQ=',youtube })).status,422);
+  assert.equal((await director(recording,'PUT',{ name:'marcha.wav',content:audio.toString('base64'),youtube })).status,200);
+  assert.equal((await director('/works/' + second.data.id + '/recording','PUT',{ youtube })).status,200);
+  assert.equal((await client()(recording)).status,401);
+  const playback = await musician(recording);
+  assert.equal(playback.type,'audio/wav');
+  assert.deepEqual(Buffer.from(playback.data),audio);
+  const catalogEntry = (await musician('/dashboard')).data.works.find(work => work.id === first.data.id);
+  assert.equal(catalogEntry.youtube,'https://www.youtube.com/watch?v=abcd1234XYZ');
+  assert.equal(catalogEntry.audio_name,'marcha.wav');
+  assert.equal(Object.hasOwn(catalogEntry,'content'),false);
+
+  assert.equal((await musician('/events/repertoire-options')).status,403);
+  const choices = await director('/events/repertoire-options');
+  assert.ok(choices.data.works.some(work => work.id === second.data.id));
+  const repertoire = [second.data.id,first.data.id];
+  const created = await director('/events','POST',{ ...future,title:'Ensayo con repertorio',repertoire,
+    audience:{ members:[ids.musician],instruments:[] },roll_call:false });
+  assert.equal(created.status,201);
+  const path = '/events/' + created.data.id;
+  const saved = await musician(path);
+  assert.deepEqual(saved.data.repertoire.map(work => work.id),repertoire);
+  assert.equal(saved.data.repertoire[1].audio_name,'marcha.wav');
+  assert.equal((await musician(path,'PUT',{ ...future,repertoire:[],version:created.data.version })).status,403);
+  assert.equal((await director(path,'PUT',{ ...future,repertoire:[first.data.id,'no-existe'],version:created.data.version })).status,422);
+  assert.equal((await musician(path)).data.event.title,'Ensayo con repertorio');
+  assert.deepEqual((await musician(path)).data.repertoire.map(work => work.id),repertoire);
+  assert.equal((await director(path,'PUT',{ ...future,repertoire:[first.data.id],version:created.data.version })).status,200);
+  assert.deepEqual((await musician(path)).data.repertoire.map(work => work.id),[first.data.id]);
+  assert.equal((await director(recording,'PUT',{ removeAudio:true,youtube })).status,200);
+  assert.equal((await musician(recording)).status,404);
+  assert.equal((await musician(path)).data.repertoire[0].youtube,catalogEntry.youtube);
 });
 
 test('Dirección presta material a un miembro sin cuenta y conserva las devoluciones', async () => {

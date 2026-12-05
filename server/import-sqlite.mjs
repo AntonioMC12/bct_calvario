@@ -3,7 +3,7 @@ import { digest } from './security.mjs';
 
 const newTables = ['material_items','material_loans','catalog_values'];
 const tables = ['members','events','intentions','presence','notices','inbox','formations','templates',
-  'works','files','google_identities','audit',...newTables,'material_requests','event_members'];
+  'works','files','google_identities','audit',...newTables,'material_requests','event_members','work_recordings','event_repertoire'];
 const sessionTables = ['sessions','account_tokens','push_subscriptions','push_jobs'];
 
 function columns(statement) {
@@ -20,8 +20,8 @@ export async function importSqlite(destination,filename) {
   try {
     source.exec('BEGIN');
     const { user_version: version } = source.prepare('PRAGMA user_version').get();
-    if (version < 3 || version > 11) {
-      throw new Error('Usa una copia de SQLite con una versión de esquema entre 3 y 11.');
+    if (version < 3 || version > 13) {
+      throw new Error('Usa una copia de SQLite con una versión de esquema entre 3 y 13.');
     }
     if (source.prepare('PRAGMA foreign_key_check').get()) throw new Error('La copia SQLite contiene relaciones no válidas.');
     return await destination.transaction(async () => {
@@ -36,6 +36,7 @@ export async function importSqlite(destination,filename) {
       const counts = {};
       for (const table of tables) {
         if (table === 'event_members' && version < 10) continue;
+        if (version < 13 && ['work_recordings','event_repertoire'].includes(table)) continue;
         if (table === 'material_requests' && version < 8) continue;
         if (version < 5 && newTables.includes(table)) continue;
         const select = source.prepare('SELECT * FROM ' + table);
@@ -50,6 +51,10 @@ export async function importSqlite(destination,filename) {
             if (digest(row.content) !== row.digest) throw new Error('Un PDF de origen no coincide con su huella.');
             row.content = Buffer.from(row.content);
           }
+          if (table === 'work_recordings' && row.content !== null) {
+            if (digest(row.content) !== row.digest) throw new Error('Un audio de origen no coincide con su huella.');
+            row.content = Buffer.from(row.content);
+          }
           await insert.run(...names.map(name => row[name]));
           counts[table]++;
         }
@@ -58,6 +63,9 @@ export async function importSqlite(destination,filename) {
       }
       if (await destination.prepare("SELECT id FROM files WHERE encode(sha256(content), 'hex') <> digest LIMIT 1").get()) {
         throw new Error('Un PDF del destino no coincide con su huella.');
+      }
+      if (await destination.prepare("SELECT work_id FROM work_recordings WHERE content IS NOT NULL AND encode(sha256(content), 'hex') <> digest LIMIT 1").get()) {
+        throw new Error('Un audio del destino no coincide con su huella.');
       }
       await destination.prepare(
         "SELECT setval(pg_get_serial_sequence('calvario.audit','id'), coalesce(max(id), 1), count(*) > 0) FROM audit"

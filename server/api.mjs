@@ -5,6 +5,7 @@ import { attendanceReport, calendarFile, cancelEvent, eventAudience, eventById, 
 import { attendanceRoles, canManage, canManageEvents, canManageMaterial, eventRoles, managementRoles,
   materialRoles, repertoireRoles } from '../src/roles.js';
 import { catalog, saveWork, servePdf, approveScore, approveScores, discardScore, exportScores, uploadPdf } from './music.mjs';
+import { listWorks, recordingBodyLimit, saveRecording, serveRecording } from './recordings.mjs';
 import { deleteMember, grantDirector, setMemberRole, deactivateMember, reviewMember, saveMember } from './members.mjs';
 import { changeMaterial, materialDirectory, saveMaterial, personalMaterial, requestMaterial, resolveMaterialRequest } from './material.mjs';
 import { validateMusicalSelection, catalogValues, removeCatalogValue, saveCatalogValue } from './catalog-values.mjs';
@@ -205,7 +206,7 @@ export function createApi(db, { sendMail, accountClock, google, push, publicSite
     if (method === 'GET' && pathname === '/api/management') {
       requireThat(canManage(member.role), 403, 'Tu perfil no puede consultar los contactos.');
       const members = await db.prepare(`
-        SELECT id, name, email, instrument, voice, role, status, created_at, email_verified_at, requires_email_verification
+        SELECT id, name, email, instrument, voice, secondary_voice, role, status, created_at, email_verified_at, requires_email_verification
         FROM members ORDER BY name
       `).all();
       return json(response, 200, { members });
@@ -281,6 +282,10 @@ export function createApi(db, { sendMail, accountClock, google, push, publicSite
       requireThat(canManageEvents(member.role),403,'Tu perfil no puede preparar convocatorias.');
       return json(response,200,{ members:await eventAudience(db) });
     }
+    if (method === 'GET' && pathname === '/api/events/repertoire-options') {
+      requireThat(canManageEvents(member.role),403,'Tu perfil no puede preparar convocatorias.');
+      return json(response,200,{ works:await listWorks(db) });
+    }
     if (method === 'POST' && pathname === '/api/events') {
       return json(response, 201, await saveEvent(db, member, await inputFor(eventRoles, 100000)));
     }
@@ -289,7 +294,7 @@ export function createApi(db, { sendMail, accountClock, google, push, publicSite
     if (route) {
       const [, id, action, related] = route;
       if (!action && method === 'GET') return json(response, 200, await eventDetail(db, member, id));
-      if (!action && method === 'PUT') return json(response, 200, await saveEvent(db, member, await inputFor(eventRoles), id));
+      if (!action && method === 'PUT') return json(response, 200, await saveEvent(db, member, await inputFor(eventRoles, 100000), id));
       if (action === 'calendar' && method === 'GET') {
         const data = calendarFile(await visibleEvent(db, member, id));
         return response.writeHead(200, {
@@ -361,6 +366,11 @@ export function createApi(db, { sendMail, accountClock, google, push, publicSite
     if (method === 'POST' && pathname === '/api/works') return json(response, 201, await saveWork(db, await inputFor(repertoireRoles)));
     route = pathname.match(/^\/api\/works\/([\w-]+)$/);
     if (route && method === 'PUT') return json(response,200,await saveWork(db,await inputFor(repertoireRoles),route[1]));
+    route = pathname.match(/^\/api\/works\/([\w-]+)\/recording$/);
+    if (route && method === 'GET') return await serveRecording(db,route[1],response);
+    if (route && method === 'PUT') {
+      return json(response,200,await saveRecording(db,member,route[1],await inputFor(repertoireRoles,recordingBodyLimit)));
+    }
     route = pathname.match(/^\/api\/works\/([\w-]+)\/scores$/);
     if (route && method === 'POST') {
       return json(response, 201, await uploadPdf(db, member, await inputFor(repertoireRoles, pdfLimit), { workId: route[1] }));

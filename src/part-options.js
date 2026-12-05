@@ -1,4 +1,4 @@
-import { back, bindForm, button, empty, errorRegion, esc, field, header, options, sectionTitle } from './ui.js';
+import { back, bindForm, button, empty, errorRegion, esc, field, header, normalize, options, sectionTitle } from './ui.js';
 import { canManage } from './roles.js';
 
 const kinds = { instrument:'Instrumentos', voice:'Voces', genre:'Géneros' };
@@ -49,21 +49,40 @@ export function catalogPage(content,ctx) {
   });
 }
 
-export function musicalFields(values = [], member = null) {
+export function musicalFields(values = [], member = null, includeSecondary = false) {
   const instruments = values.filter(value => value.kind === 'instrument');
   if (!instruments.length) return field('instrument','Instrumento','required maxlength="80"',member?.instrument) +
-    field('voice','Voz / parte (si la hubiera)','maxlength="80"',member?.voice);
+    field('voice','Voz / parte (si la hubiera)','maxlength="80"',member?.voice) +
+    (includeSecondary ? field('secondary_voice','Segunda voz (opcional)','maxlength="80"',member?.secondary_voice) : '');
   if (member?.instrument && !instruments.some(value => value.label === member.instrument)) {
     instruments.push({ label:member.instrument });
   }
   return '<label>Instrumento<select name="instrument" required><option value="">Elige un instrumento</option>' +
     instruments.map(value => '<option value="' + esc(value.label) + '"' + (value.label === member?.instrument ? ' selected' : '') + '>' + esc(value.label) + '</option>').join('') +
-    '</select></label><label data-musical-voice hidden>Voz / parte<select name="voice"></select></label>';
+    '</select></label><label data-musical-voice hidden>Voz / parte<select name="voice"></select></label>' +
+    (includeSecondary ? '<label data-secondary-voice hidden>Segunda voz (opcional)<select name="secondary_voice"></select></label>' : '');
 }
 
 export function bindMusicalFields(form, values = [], member = null) {
   const group = form?.querySelector('[data-musical-voice]');
   if (!group) return;
+  const instrument = form.elements.instrument;
+  const primary = form.elements.voice;
+  const secondaryGroup = form.querySelector('[data-secondary-voice]');
+  function updateSecondary(current = '') {
+    if (!secondaryGroup) return;
+    const select = form.elements.secondary_voice;
+    const voices = values.filter(item => item.kind === 'voice' && item.instrument === instrument.value)
+      .map(item => item.label).filter(label => normalize(label) !== normalize(primary.value));
+    if (member?.instrument === instrument.value && member.secondary_voice &&
+        normalize(member.secondary_voice) !== normalize(primary.value) && !voices.includes(member.secondary_voice)) {
+      voices.push(member.secondary_voice);
+    }
+    select.innerHTML = '<option value="">Sin segunda voz</option>' +
+      voices.map(label => '<option value="' + esc(label) + '">' + esc(label) + '</option>').join('');
+    select.value = voices.includes(current) ? current : '';
+    secondaryGroup.hidden = select.disabled = !voices.length && !(member?.instrument === instrument.value && member.secondary_voice);
+  }
   const update = () => {
     const voices = values.filter(value => value.kind === 'voice' && value.instrument === form.elements.instrument.value);
     const select = form.elements.voice;
@@ -73,7 +92,7 @@ export function bindMusicalFields(form, values = [], member = null) {
     select.required = !!voices.length;
     select.disabled = !voices.length;
   };
-  form.elements.instrument.addEventListener('change',update);
+  instrument.addEventListener('change',() => { update(); updateSecondary(); });
   update();
   if (member?.voice) {
     const select = form.elements.voice;
@@ -84,4 +103,6 @@ export function bindMusicalFields(form, values = [], member = null) {
     group.hidden = false;
     select.value = member.voice;
   }
+  updateSecondary(member?.secondary_voice);
+  primary.addEventListener('change',() => updateSecondary(form.elements.secondary_voice?.value));
 }

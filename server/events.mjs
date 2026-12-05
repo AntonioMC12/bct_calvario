@@ -119,9 +119,22 @@ export async function eventDetail(db, member, id) {
     ORDER BY m.instrument, m.voice, m.name
   `).all(Number(canTakeAttendance(member.role)), management, management, id, id, id, event.restricted);
   const attachments = await db.prepare('SELECT id, name, length(content) AS bytes FROM files WHERE event_id = ?').all(id);
-  return { event: { ...event, intention: 'unset', reason: '', intention_version: 0, ...own }, roster, attachments };
+  const repertoire = await db.prepare(`SELECT w.*, r.audio_name, coalesce(r.youtube, '') AS youtube
+    FROM event_repertoire e JOIN works w ON w.id = e.work_id LEFT JOIN work_recordings r ON r.work_id = w.id
+    WHERE e.event_id = ? ORDER BY e.position`).all(id);
+  return { event: { ...event, intention: 'unset', reason: '', intention_version: 0, ...own }, roster, attachments, repertoire };
 }
 
+async function saveEventRepertoire(db, eventId, ids) {
+  requireThat(Array.isArray(ids) && ids.length <= 100 && ids.every(id => typeof id === 'string' && /^[\w-]{1,64}$/.test(id)) &&
+    new Set(ids).size === ids.length, 422, 'Selecciona hasta 100 obras distintas del repertorio.');
+  await db.prepare('DELETE FROM event_repertoire WHERE event_id = ?').run(eventId);
+  const add = db.prepare(`INSERT INTO event_repertoire(event_id, work_id, position)
+    SELECT ?, id, ? FROM works WHERE id = ?`);
+  for (const [position,id] of ids.entries()) {
+    requireThat((await add.run(eventId,position,id)).changes, 422, 'Una de las obras ya no está en el repertorio.');
+  }
+}
 export async function attendanceReport(db, input) {
   const from = text(input.from, 10, 'Desde', true);
   const to = text(input.to, 10, 'Hasta', true);
@@ -200,6 +213,7 @@ export async function saveEvent(db, actor, input, id) {
       if (timeChanged) await notify(db, 'Cambio de horario', title + ' tiene un nuevo horario. Consulta la convocatoria.', id, actor.id);
       await audit(db, actor.id, 'event.update', id);
     }
+    if (input.repertoire !== undefined) await saveEventRepertoire(db,id,input.repertoire);
     return await eventById(db, id);
   });
 }

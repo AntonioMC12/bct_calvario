@@ -1,6 +1,7 @@
 import { validateMusicalSelection } from './catalog-values.mjs';
 import { randomUUID } from 'node:crypto';
 import { memberRoles } from '../src/roles.js';
+import { normalize } from '../src/parts.js';
 import { audit } from './events.mjs';
 import { choice, requireThat, text } from './http.mjs';
 import { transaction } from './store.mjs';
@@ -78,24 +79,33 @@ export async function saveMember(db, actor, input, id = null) {
   const voice = text(input.voice, 80, 'Voz');
 
   return transaction(db, async () => {
-    const previous = id ? await db.prepare("SELECT instrument,voice FROM members WHERE id = ? AND status = 'active' AND role <> 'director'").get(id) : null;
+    const previous = id ? await db.prepare("SELECT instrument,voice,secondary_voice FROM members WHERE id = ? AND status = 'active'").get(id) : null;
     if (id) requireThat(previous,404,'No se encuentra un músico activo.');
+    const secondary = input.secondary_voice === undefined && previous?.instrument === instrument ?
+      previous.secondary_voice : text(input.secondary_voice,80,'Segunda voz');
     if ((!previous || previous.instrument !== instrument || previous.voice !== voice) && (instrument || voice)) {
       await validateMusicalSelection(db,instrument,voice);
+    }
+    if (secondary) {
+      requireThat(normalize(instrument) && normalize(voice) && normalize(secondary) && normalize(voice) !== normalize(secondary),
+        422,'La segunda voz debe ser distinta de la principal y pertenecer al mismo instrumento.');
+      if (previous?.instrument !== instrument || previous?.secondary_voice !== secondary) {
+        await validateMusicalSelection(db,instrument,secondary);
+      }
     }
     if (!id) {
       const memberId = randomUUID();
       await db.prepare(`
-        INSERT INTO members(id, password, name, instrument, voice, status, created_at, password_enabled)
-        VALUES (?, '', ?, ?, ?, 'active', ?, 0)
-      `).run(memberId, name, instrument, voice, new Date().toISOString());
+        INSERT INTO members(id, password, name, instrument, voice, secondary_voice, status, created_at, password_enabled)
+        VALUES (?, '', ?, ?, ?, ?, 'active', ?, 0)
+      `).run(memberId, name, instrument, voice, secondary, new Date().toISOString());
       await audit(db, actor.id, 'member.create', memberId);
       return { id:memberId };
     }
     const result = await db.prepare(`
-      UPDATE members SET name = ?, instrument = ?, voice = ?
-      WHERE id = ? AND status = 'active' AND role <> 'director'
-    `).run(name, instrument, voice, id);
+      UPDATE members SET name = ?, instrument = ?, voice = ?, secondary_voice = ?
+      WHERE id = ? AND status = 'active'
+    `).run(name, instrument, voice, secondary, id);
     requireThat(result.changes, 404, 'No se encuentra un músico activo.');
     await audit(db, actor.id, 'member.update', id);
     return { id };
