@@ -1,5 +1,10 @@
 # Seguimiento del desarrollo
 
+## 2026-12-06 · Ocultar controles de la partitura
+
+- RF29–RF32. En pantalla completa, el botón de la esquina superior izquierda permite alternar la visibilidad de los controles. Conserva la página y el zoom. Caché PWA v49.
+- Pasaron `npm run check` y las 41 pruebas. Se verificó el botón en WebKit con emulación horizontal de iPhone y en la pantalla completa de Chromium. Publicado en GitHub Pages (`f4c05be`) y verificado en los recursos públicos.
+
 ## 2026-12-06 · Edición táctil, visor y avisos
 
 - RF05–RF08. El menú del directorio permite completar la pulsación de «Editar ficha» aunque el navegador cambie el foco durante el toque. Se cierra con Escape o al pulsar fuera.
