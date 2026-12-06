@@ -1,5 +1,12 @@
 # Seguimiento del desarrollo
 
+## 2026-12-06 · Edición táctil, visor y avisos
+
+- RF05–RF08. El menú del directorio permite completar la pulsación de «Editar ficha» aunque el navegador cambie el foco durante el toque. Se cierra con Escape o al pulsar fuera.
+- RF29–RF32. En pantallas táctiles, la vista ampliada de partituras retira el encabezado, ajusta el PDF a la anchura disponible y deja los controles de navegación, zoom y salida en una barra inferior. Caché PWA v48.
+- RF09–RF15 y RF33–RF36. El aviso enlazado muestra el título, tipo, fecha, horario, lugar y punto de encuentro que estén disponibles. Conserva el enlace al evento y la confirmación de lectura.
+- Pasaron `npm run check` y las 41 pruebas. En WebKit y Chromium con emulación táctil de iPhone se comprobó editar y guardar una ficha con un cambio de foco durante el toque, ampliar y cerrar el PDF a 390 y 320 px y abrir el evento desde la vista previa. Pendiente de publicación en el piloto.
+
 ## 2026-12-05 · Grabaciones y repertorio de eventos
 
 - RF09–RF15 y RF29–RF32. Los responsables de repertorio pueden subir un MP3, M4A o WAV de hasta 12 MB y guardar un enlace de YouTube por obra. El reproductor obtiene el archivo con la sesión de Calvario y libera el audio al salir de la vista. YouTube se abre desde un enlace al vídeo.

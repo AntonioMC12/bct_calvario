@@ -153,9 +153,17 @@ export async function management(content, ctx, mode, action) {
     menu.addEventListener('toggle',() => {
       if (menu.open) content.querySelectorAll('.member-menu').forEach(other => { if (other !== menu) other.open = false; });
     });
-    menu.addEventListener('focusout',event => { if (event.relatedTarget && !menu.contains(event.relatedTarget)) menu.open = false; });
-    menu.addEventListener('keydown',event => { if (event.key === 'Escape') { menu.open = false; menu.querySelector('summary').focus(); } });
+    menu.addEventListener('keydown',event => {
+      if (event.key !== 'Escape' || !menu.open) return;
+      event.preventDefault();
+      menu.open = false;
+      menu.querySelector('summary').focus();
+    });
   }
+  content.onclick = event => {
+    const open = content.querySelector('.member-menu[open]');
+    if (open && !open.contains(event.target)) open.open = false;
+  };
   for (const form of content.querySelectorAll('form[data-delete]')) {
     bindForm(form,async () => {
       const person = listed.find(item => item.id === form.dataset.delete);

@@ -1,5 +1,5 @@
 import { actionLink, back, bindForm, button, displayTime, empty, errorRegion, esc, eventCard, field, fullDate, header, icon,
-  initials, instrument, intention, matchesScore, options, pill, presence, role, row, sectionTitle, segment } from './ui.js';
+  initials, instrument, intention, matchesScore, options, pill, presence, role, row, sectionTitle, segment, timeRange } from './ui.js';
 import { cacheDashboard, clearLocalSignout, clearPrivate, getLocal, localSignoutPending, markLocalSignout, savePending, savedFiles } from './storage.js';
 import { calendar, eventPage } from './events.js';
 import { repertoire, downloads } from './repertoire.js';
@@ -307,6 +307,21 @@ function bindHome(content) {
 }
 
 let noticeFilter = 'all';
+function noticeEventPreview(notice,events) {
+  if (!notice.event_id) return '';
+  const href = '#/calendario/' + esc(notice.event_id);
+  const event = events.find(item => item.id === notice.event_id);
+  if (!event) return row('Ver evento','',href,'calendario');
+  const place = [event.location,event.town].filter(Boolean).join(' · ');
+  return '<section class="notice-event-preview" aria-labelledby="notice-event-title">' +
+    '<div class="event-labels">' + pill(event.type,'event-kind') +
+    (event.cancelled ? pill('Evento cancelado','accent') : '') + '</div>' +
+    '<h2 id="notice-event-title">' + esc(event.title) + '</h2><div class="event-meta">' +
+    '<p>' + icon('clock') + '<span>' + fullDate(event.starts) + ' · ' + timeRange(event) + '</span></p>' +
+    (place ? '<p>' + icon('map') + '<span>' + esc(place) + '</span></p>' : '') +
+    (event.meeting ? '<p>' + icon('compass') + '<span>' + esc(event.meeting) + '</span></p>' : '') + '</div>' +
+    '<a class="button quiet event-action" href="' + href + '">Ver evento' + icon('right') + '</a></section>';
+}
 function bindNotices(content, id) {
   const data = state.data;
   if (id) {
@@ -314,7 +329,7 @@ function bindNotices(content, id) {
     if (!notice) return void (content.innerHTML = back('Avisos','#/avisos') + empty('Aviso no encontrado.'));
     content.innerHTML = back('Avisos','#/avisos') + '<article class="card stack notice-detail">' +
       header(notice.title, displayTime(notice.created_at), '', 'Aviso') + '<p class="pre notice-message">' + esc(notice.message) + '</p>' +
-      (notice.event_id ? row('Ver evento', '', '#/calendario/' + notice.event_id, 'calendario') : '') +
+      noticeEventPreview(notice,data.events) +
       (notice.read_at ? pill('Lectura confirmada · ' + displayTime(notice.read_at),'good') :
         state.offline ? pill('Pendiente de lectura','waiting') : '<form class="stack">' +
           errorRegion + '<button class="button primary">' + icon('check-ring') + 'Confirmar lectura</button>' +

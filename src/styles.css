@@ -321,6 +321,10 @@ a.row:hover { background: var(--paper); }
 .notice-message { background: var(--inset); padding: .9rem 1rem; border-radius: 10px; }
 .notice-detail .page-head { margin: 0; }
 .notice-detail .pill { justify-self: start; }
+.notice-event-preview { display: grid; gap: .55rem; padding: .85rem; border: 1px solid var(--line); border-radius: 12px; }
+.notice-event-preview h2 { font-size: 1rem; overflow-wrap: anywhere; }
+.notice-event-preview .event-meta { gap: .35rem; }
+.notice-event-preview .event-action { justify-content: space-between; }
 .notice-receipts { margin-top: 1rem; }
 .catalog-tools { display: grid; gap: .8rem; max-width: 520px; }
 .material-view { gap: 1.5rem; }
@@ -836,6 +840,21 @@ dialog .actions { justify-content: flex-end; }
   .pdf-toolbar .button { min-width: 36px; }
   .pdf-toolbar :is([data-download],[data-fullscreen]) span { display: none; }
   .pdf-toolbar :is([data-download],[data-fullscreen]) { min-width: 40px; }
+}
+@media (max-width: 540px), (pointer: coarse) {
+  .pdf-viewer.expanded { position: fixed; inset: 0; }
+  .pdf-viewer.expanded :is(.pdf-viewer-head,[data-fit],[data-download],[data-fullscreen] span) { display: none; }
+  .pdf-viewer.expanded .pdf-toolbar {
+    position: absolute; z-index: 1; bottom: max(.45rem,env(safe-area-inset-bottom)); inset-inline: 0; margin-inline: auto;
+    width: max-content; max-width: calc(100% - 1rem); padding: .25rem; gap: .2rem; background: var(--surface);
+    border: 1px solid var(--line); border-radius: 12px; box-shadow: var(--shadow);
+  }
+  .pdf-viewer.expanded .pdf-toolbar .button { min-height: 44px; min-width: 40px; }
+  .pdf-viewer.expanded .pdf-paper {
+    display: flex; flex-direction: column; scrollbar-gutter: auto;
+    padding: env(safe-area-inset-top) env(safe-area-inset-right) calc(3.75rem + env(safe-area-inset-bottom)) env(safe-area-inset-left);
+  }
+  .pdf-viewer.expanded .pdf-paper canvas { flex: none; margin: auto; box-shadow: none; }
 }
 
 .material-detail-view > .page-head, .material-detail-view .section-head { margin: 0; }

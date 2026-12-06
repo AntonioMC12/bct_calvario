@@ -4,6 +4,7 @@ import { downloadPdf, scorePdf } from './storage.js';
 let activeViewer;
 let library;
 const assets = new URL('../public/pdfjs/',import.meta.url);
+const compactViewer = matchMedia('(max-width: 540px), (pointer: coarse)');
 
 export function showPdfViewer(file,ctx) {
   activeViewer?.();
@@ -37,8 +38,12 @@ export function showPdfViewer(file,ctx) {
   const controls = Object.fromEntries(['prev','next','out','fit','in','download','page'].map(name => [name,dialog.querySelector('[data-' + name + ']')]));
   let closed = false, documentPdf, loading, rendering, pageNumber = 1, zoom = 1;
   let drawing = false, renderedWidth = 0, nativeFullscreen = false;
+  function pageWidth() {
+    const {paddingLeft,paddingRight} = getComputedStyle(paper);
+    return Math.max(120,paper.clientWidth - parseFloat(paddingLeft) - parseFloat(paddingRight));
+  }
   const resize = new ResizeObserver(() => {
-    if (!drawing && paper.clientWidth !== renderedWidth) render();
+    if (!drawing && pageWidth() !== renderedWidth) render();
   });
   function setExpanded(expanded) {
     dialog.classList.toggle('expanded',expanded);
@@ -60,7 +65,9 @@ export function showPdfViewer(file,ctx) {
       setExpanded(false);
     } else {
       setExpanded(true);
-      if (document.fullscreenEnabled && !document.fullscreenElement) await frame.requestFullscreen().catch(() => {});
+      if (!compactViewer.matches && document.fullscreenEnabled && !document.fullscreenElement) {
+        await frame.requestFullscreen().catch(() => {});
+      }
     }
   }
   const close = () => {
@@ -101,13 +108,13 @@ export function showPdfViewer(file,ctx) {
   async function render() {
     if (closed || !documentPdf || drawing) return;
     drawing = true;
-    renderedWidth = paper.clientWidth;
+    renderedWidth = pageWidth();
     ready(true);
     try {
       const page = await documentPdf.getPage(pageNumber);
       if (closed) return;
       const base = page.getViewport({scale:1});
-      const fit = Math.max(120,renderedWidth - 24) / base.width;
+      const fit = renderedWidth / base.width;
       const viewport = page.getViewport({scale:fit * zoom});
       const pixels = Math.min(devicePixelRatio || 1,2,Math.sqrt(5000000 / (viewport.width * viewport.height)));
       canvas.width = Math.floor(viewport.width * pixels);
@@ -129,7 +136,7 @@ export function showPdfViewer(file,ctx) {
       drawing = false;
       if (!closed) {
         ready(false);
-        if (paper.clientWidth !== renderedWidth) render();
+        if (pageWidth() !== renderedWidth) render();
       }
     }
   }
