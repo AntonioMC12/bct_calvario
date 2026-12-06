@@ -13,10 +13,10 @@ export function showPdfViewer(file,ctx) {
   const dialog = document.createElement('dialog');
   dialog.className = 'pdf-viewer';
   dialog.setAttribute('aria-labelledby','pdf-viewer-title');
-  dialog.innerHTML = '<div class="pdf-viewer-frame"><header class="pdf-viewer-head"><div><h2 id="pdf-viewer-title">' + esc(file.title || file.name) +
+  dialog.innerHTML = '<div class="pdf-viewer-frame"><header class="pdf-viewer-head" id="pdf-viewer-head"><div><h2 id="pdf-viewer-title">' + esc(file.title || file.name) +
     '</h2><p class="muted">' + esc([file.instrument,file.voice].filter(Boolean).join(' · ')) + '</p></div>' +
     '<button type="button" class="button quiet" data-close aria-label="Cerrar visor">' + icon('close') + 'Cerrar</button></header>' +
-    '<div class="pdf-toolbar" role="group" aria-label="Controles de la partitura">' +
+    '<div class="pdf-toolbar" id="pdf-viewer-toolbar" role="group" aria-label="Controles de la partitura">' +
     '<button type="button" class="button secondary" data-prev aria-label="Página anterior" disabled>‹</button>' +
     '<span data-page aria-live="polite">Cargando…</span>' +
     '<button type="button" class="button secondary" data-next aria-label="Página siguiente" disabled>›</button>' +
@@ -27,12 +27,16 @@ export function showPdfViewer(file,ctx) {
     icon('expand') + '<span>Pantalla completa</span></button>' +
     '<button type="button" class="button secondary" data-download aria-label="Descargar partitura" disabled>' + icon('download') + '<span>Descargar</span></button></div>' +
     '<p class="pdf-feedback muted" role="status">Cargando partitura…</p><div class="pdf-paper" tabindex="0" aria-label="Partitura">' +
-    '<canvas role="img" aria-label="Página de la partitura"></canvas></div></div>';
+    '<canvas role="img" aria-label="Página de la partitura"></canvas></div>' +
+    '<button type="button" class="button secondary pdf-controls-toggle" hidden aria-expanded="true" ' +
+    'aria-controls="pdf-viewer-head pdf-viewer-toolbar" aria-label="Ocultar controles" title="Ocultar controles">' +
+    icon('eye-off') + '</button></div>';
   document.body.append(dialog);
   const origin = document.activeElement;
   const paper = dialog.querySelector('.pdf-paper');
   const frame = dialog.querySelector('.pdf-viewer-frame');
   const fullscreen = dialog.querySelector('[data-fullscreen]');
+  const controlsToggle = dialog.querySelector('.pdf-controls-toggle');
   const canvas = dialog.querySelector('canvas');
   const feedback = dialog.querySelector('.pdf-feedback');
   const controls = Object.fromEntries(['prev','next','out','fit','in','download','page'].map(name => [name,dialog.querySelector('[data-' + name + ']')]));
@@ -45,12 +49,24 @@ export function showPdfViewer(file,ctx) {
   const resize = new ResizeObserver(() => {
     if (!drawing && pageWidth() !== renderedWidth) render();
   });
+  function showControls(visible) {
+    dialog.classList.toggle('controls-hidden',!visible);
+    const label = visible ? 'Ocultar controles' : 'Mostrar controles';
+    controlsToggle.setAttribute('aria-expanded',String(visible));
+    controlsToggle.setAttribute('aria-label',label);
+    controlsToggle.title = label;
+    controlsToggle.innerHTML = icon(visible ? 'eye-off' : 'eye');
+  }
   function setExpanded(expanded) {
+    const restoreFocus = !expanded && document.activeElement === controlsToggle;
     dialog.classList.toggle('expanded',expanded);
+    if (!expanded) showControls(true);
+    controlsToggle.hidden = !expanded;
     const label = expanded ? 'Salir de pantalla completa' : 'Pantalla completa';
     fullscreen.setAttribute('aria-label',label);
     fullscreen.title = label;
     fullscreen.innerHTML = icon(expanded ? 'collapse' : 'expand') + '<span>' + label + '</span>';
+    if (restoreFocus) fullscreen.focus({ preventScroll:true });
   }
   function syncFullscreen() {
     if (document.fullscreenElement === frame) nativeFullscreen = true;
@@ -95,6 +111,7 @@ export function showPdfViewer(file,ctx) {
   });
   document.addEventListener('fullscreenchange',syncFullscreen);
   fullscreen.onclick = toggleFullscreen;
+  controlsToggle.onclick = () => showControls(dialog.classList.contains('controls-hidden'));
   dialog.querySelector('[data-close]').onclick = close;
   dialog.showModal();
   resize.observe(paper);
