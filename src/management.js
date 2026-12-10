@@ -4,6 +4,8 @@ import { localMinute } from './time.js';
 import { canManage, canManageEvents, canManageMaterial, canManageRepertoire, canTakeAttendance, duesRoles, memberRoles } from './roles.js';
 import { musicalFields, bindMusicalFields } from './part-options.js';
 import { itineraryFileLimit, normalizeItinerary } from './itinerary.js';
+import { parseNoticeText, plainNoticeText } from './notice-text.js';
+import { bindNoticeToolbar, bindPollComposer, noticeToolbar, pollComposer, renderNoticeText } from './notice-ui.js';
 
 const eventTypes = ['Ensayo','Actuación','Reunión','Procesión','Certamen','Concierto'];
 const manager = state => !state.offline && canManage(state.member.role);
@@ -248,20 +250,36 @@ function memberEditor(content, ctx, member = null) {
   });
 }
 
-function audienceFields(members) {
+function audienceFields(members, label = 'Convocar a') {
   const instruments = [...new Set(members.map(member => member.instrument).filter(Boolean))]
     .sort((a,b) => a.localeCompare(b,'es'));
   const checkbox = (kind,value,label) => '<label class="choice"><input type="checkbox" data-audience="' +
     kind + '" value="' + esc(value) + '"><span>' + esc(label) + '</span></label>';
   return '<fieldset class="stack"><legend>Destinatarios</legend>' +
-    '<label for="audience-mode">Convocar a</label><select id="audience-mode" name="audience_mode"><option value="all">Toda la banda</option>' +
+    '<label for="audience-mode">' + esc(label) + '</label><select id="audience-mode" name="audience_mode"><option value="all">Toda la banda</option>' +
     '<option value="selected">Miembros o grupos concretos</option></select>' +
-    '<div id="event-audience" class="stack" hidden>' +
+    '<div data-audience-options class="stack" hidden>' +
     (instruments.length ? '<details class="audience-options"><summary>Grupos de instrumentos</summary><div class="stack">' +
       instruments.map(value => checkbox('instruments',value,value)).join('') + '</div></details>' : '') +
     '<details class="audience-options"><summary>Miembros individuales</summary><div class="stack">' +
     members.map(member => checkbox('members',member.id,[member.name,member.instrument,member.voice].filter(Boolean).join(' · '))).join('') +
     '</div></details></div></fieldset>';
+}
+
+function bindAudience(form, initial) {
+  const mode = form.elements.audience_mode;
+  const panel = form.querySelector('[data-audience-options]');
+  const boxes = [...panel.querySelectorAll('[data-audience]')];
+  if (initial) {
+    mode.value = 'selected';
+    for (const box of boxes) box.checked = initial[box.dataset.audience].includes(box.value);
+    for (const box of boxes.filter(box => box.checked)) box.closest('details').open = true;
+  }
+  const sync = () => { panel.hidden = mode.value === 'all'; };
+  mode.addEventListener('change',sync);
+  sync();
+  const selected = kind => boxes.filter(box => box.dataset.audience === kind && box.checked).map(box => box.value);
+  return () => mode.value === 'selected' ? { members:selected('members'), instruments:selected('instruments') } : undefined;
 }
 
 function repertoireFields(works,current) {
@@ -377,9 +395,8 @@ export async function eventEditor(content, ctx, id) {
     };
     count();
   }
+  const readAudience = creating ? bindAudience(form) : () => undefined;
   if (creating) {
-    const audienceMode = form.elements.audience_mode;
-    audienceMode.onchange = () => { form.querySelector('#event-audience').hidden = audienceMode.value === 'all'; };
     const rollCall = form.elements.roll_call;
     const useDefault = () => { if (!rollCall.dataset.changed) rollCall.checked = form.elements.type.value === 'Ensayo'; };
     rollCall.onchange = () => { rollCall.dataset.changed = 'true'; };
@@ -394,8 +411,7 @@ export async function eventEditor(content, ctx, id) {
   form.elements.reminder.onchange = toggleReminder;
   toggleReminder();
   bindForm(form, async ({ audience_mode, routeFile, removeRoute, ...input }) => {
-    const selected = kind => Array.from(form.querySelectorAll('[data-audience="' + kind + '"]:checked'), box => box.value);
-    const audience = audience_mode === 'selected' ? { members:selected('members'), instruments:selected('instruments') } : undefined;
+    const audience = readAudience();
     if (audience && !audience.members.length && !audience.instruments.length) {
       throw new Error('Selecciona al menos un miembro o un grupo de instrumentos.');
     }
@@ -424,62 +440,91 @@ export async function eventEditor(content, ctx, id) {
   });
 }
 
-export function composeNotice(content, ctx) {
+export async function composeNotice(content, ctx) {
   const previous = back('Avisos','#/avisos');
   if (!manager(ctx.state)) {
     content.innerHTML = previous + empty('Publicar avisos requiere permisos de gestión y conexión.');
     return;
   }
+  content.innerHTML = previous + header('Publicar comunicado') + '<p role="status">Cargando destinatarios…</p>';
+  const { members } = await ctx.api('/notices/audience');
+  if (content.isConnected) drawNoticeComposer(content,ctx,previous,members);
+}
+
+function drawNoticeComposer(content, ctx, previous, members) {
   const events = ctx.state.data.events;
   const draft = ctx.state.noticeDraft ?? {};
-  content.innerHTML = previous + header('Publicar comunicado') + '<div class="event-layout">' +
+  content.innerHTML = previous + header('Publicar comunicado') + '<div class="event-layout notice-composer">' +
     '<form class="card stack"><h2>Contenido del aviso</h2>' + field('title','Asunto','required maxlength="120"',draft.title) +
-    area('message','Mensaje','required maxlength="4000" rows="7"',draft.message) + '<p id="notice-length" class="muted"></p>' +
+    noticeToolbar + area('message','Mensaje','required maxlength="4000" rows="7"',draft.message) +
+    '<p id="notice-length" class="muted"></p>' +
     (events.length ? '<label>Convocatoria relacionada (opcional)<select name="eventId"><option value="">Ninguna</option>' +
       options(Object.fromEntries(events.map(event => [event.id,event.title + ' · ' + displayTime(event.starts)])),draft.eventId) + '</select></label>' : '') +
+    audienceFields(members,'Enviar a') + '<p id="notice-audience" class="muted" aria-live="polite"></p>' +
+    pollComposer(draft.poll) +
     errorRegion + '<div class="actions">' + button('Revisar aviso') + button('Descartar borrador','quiet','type="button" id="discard-notice"') +
-    '</div></form><div class="stack"><section class="card stack"><h2>Destinatarios</h2>' +
-    '<p id="notice-audience" class="muted">El aviso aparecerá en la bandeja de cada destinatario.</p></section>' +
-    '<section class="card stack notice-card"><h2>Vista previa</h2><p>' + pill('Lectura pendiente','waiting') + '</p>' +
+    '</div></form><div class="stack"><section class="card stack notice-card" aria-label="Vista previa del aviso">' +
+    '<h2>Vista previa</h2>' +
     '<strong id="notice-preview-title">Asunto del aviso</strong><p id="notice-preview-body" class="muted pre">El mensaje aparecerá aquí.</p>' +
-    '<p id="notice-preview-event" class="muted" hidden></p></section></div></div>';
+    '<p id="notice-preview-event" class="muted" hidden></p><div id="notice-preview-poll" hidden></div></section></div></div>';
   const form = content.querySelector('form');
-  const audience = content.querySelector('#notice-audience');
-  let allRecipients;
-  function describeAudience(event) {
-    audience.textContent = event?.restricted ? 'Recibirán el aviso los convocados con una cuenta activa.' :
-      allRecipients === undefined ? 'Recibirán el aviso todas las cuentas activas.' :
-      allRecipients + (allRecipients === 1 ? ' cuenta recibirá el aviso en su bandeja.' : ' cuentas recibirán el aviso en su bandeja.');
+  const readAudience = bindAudience(form,draft.audience);
+  const readPoll = bindPollComposer(form,draft.poll);
+  bindNoticeToolbar(form);
+  function describeAudience(event, selected) {
+    if (!selected && event?.restricted) return 'Recibirán el aviso los convocados con una cuenta activa.';
+    const count = selected ? members.filter(member =>
+      selected.members.includes(member.id) || selected.instruments.includes(member.instrument)).length : members.length;
+    if (!count) return selected ? 'Selecciona al menos un miembro o un grupo.' : 'Aún no hay cuentas activas.';
+    return count + (count === 1 ? ' cuenta recibirá el aviso.' : ' cuentas recibirán el aviso.');
   }
-  ctx.api('/notices/audience').then(({total}) => {
-    allRecipients = total;
-    describeAudience(events.find(item => item.id === form.elements.eventId?.value));
-  }).catch(() => {});
   form.oninput = () => {
     const { title, message, eventId } = form.elements;
-    ctx.state.noticeDraft = { title:title.value, message:message.value, eventId:eventId?.value };
-    content.querySelector('#discard-notice').hidden = !(title.value || message.value || eventId?.value);
+    const audience = readAudience();
+    const poll = readPoll();
+    message.required = !poll.enabled;
+    ctx.state.noticeDraft = { title:title.value, message:message.value, eventId:eventId?.value, audience, poll };
+    content.querySelector('#discard-notice').hidden = !(title.value || message.value || eventId?.value ||
+      audience || poll.enabled || poll.question || poll.options.some(Boolean));
     content.querySelector('#notice-length').textContent = message.value.length + ' / 4000 caracteres';
     content.querySelector('#notice-preview-title').textContent = title.value.trim() || 'Asunto del aviso';
-    content.querySelector('#notice-preview-body').textContent = message.value.trim() || 'El mensaje aparecerá aquí.';
+    content.querySelector('#notice-preview-body').innerHTML = renderNoticeText(message.value.trim()) || 'El mensaje aparecerá aquí.';
     const related = content.querySelector('#notice-preview-event');
     const event = events.find(item => item.id === eventId?.value);
-    describeAudience(event);
+    form.elements.audience_mode.options[0].textContent = event?.restricted ? 'Convocados al evento' : 'Toda la banda';
+    const audienceStatus = content.querySelector('#notice-audience');
+    const description = describeAudience(event,audience);
+    if (audienceStatus.textContent !== description) audienceStatus.textContent = description;
     related.hidden = !event;
     related.textContent = event ? 'Convocatoria: ' + event.title : '';
+    const previewPoll = content.querySelector('#notice-preview-poll');
+    previewPoll.hidden = !poll.enabled;
+    if (!poll.enabled) return;
+    const answers = poll.options.filter(option => option.trim());
+    previewPoll.innerHTML = '<div class="stack notice-results"><h3>' + esc(poll.question.trim() || 'Pregunta de la encuesta') + '</h3>' +
+      '<p class="muted">' + (poll.multiple ? 'Respuesta múltiple' : 'Respuesta única') + '</p>' +
+      (answers.length ? '<ul>' + answers.map(option => '<li>' + esc(option) + '</li>').join('') + '</ul>' : '') + '</div>';
   };
   form.oninput();
   content.querySelector('#discard-notice').onclick = async () => {
-    if (!await ctx.confirmAction('¿Descartar el borrador?', 'Se vaciarán el asunto, el mensaje y la convocatoria seleccionada.', 'Descartar')) return;
+    if (!await ctx.confirmAction('¿Descartar el borrador?', 'Se perderán los cambios de este aviso.', 'Descartar')) return;
     ctx.state.noticeDraft = null;
-    composeNotice(content,ctx);
+    drawNoticeComposer(content,ctx,previous,members);
     content.querySelector('[name="title"]').focus();
   };
-  bindForm(form, async input => {
-    if (!await ctx.confirmAction(input.title,input.message,'Publicar aviso')) return;
-    const result = await ctx.api('/notices','POST',input);
+  bindForm(form, async ({ title, message, eventId }) => {
+    const audience = readAudience();
+    if (audience && !(audience.members.length || audience.instruments.length)) throw new Error('Selecciona al menos un miembro o un grupo.');
+    const { enabled, ...poll } = readPoll();
+    const plain = plainNoticeText(parseNoticeText(message)).trim();
+    if (!plain && !enabled) throw new Error('Introduce un mensaje.');
+    const summary = [plain,content.querySelector('#notice-audience').textContent,
+      enabled && 'Encuesta · ' + poll.question.trim()].filter(Boolean).join('\n\n');
+    if (!await ctx.confirmAction(title,summary,'Publicar aviso')) return;
+    const result = await ctx.api('/notices','POST',{ title, message, eventId, audience, formatted:true, poll:enabled ? poll : undefined });
     ctx.state.noticeDraft = null;
     await ctx.refresh();
+    if (!content.isConnected) return;
     ctx.toast('Aviso publicado');
     ctx.go('#/avisos/' + result.id);
   });
