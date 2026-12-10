@@ -3,7 +3,7 @@
 ## 2026-12-10 · Fondo aéreo en Nueva Carteya
 
 - RF09–RF15. El visor ofrece los fondos Aéreo e Ilustrado si el trazado queda dentro del casco urbano de Nueva Carteya. Abre con el callejero y carga las teselas de PNOA Máxima Actualidad al elegir Aéreo. La ortofoto se solicita directamente al servicio oficial con créditos visibles. La detección usa las coordenadas del GeoJSON y se aplica a los itinerarios ya guardados. Caché PWA v52.
-- Pasaron `npm run check` y las 42 pruebas generales. En Chromium a 390 px se comprobó la alternancia de fondos, la recepción de las teselas y los créditos con el trazado de la Borriquita. El despliegue del cliente queda pendiente.
+- Pasaron `npm run check` y las 42 pruebas generales. Publicado en GitHub Pages (`9945b20`). En Chromium a 390 px se comprobó con la web publicada y datos de prueba aislados la alternancia de fondos, la recepción de las teselas y los créditos con el trazado de la Borriquita. [Despliegue de Pages](https://github.com/AntonioMC12/bct_calvario/actions/runs/48557684676)
 
 ## 2026-12-10 · Itinerarios de procesiones
 
