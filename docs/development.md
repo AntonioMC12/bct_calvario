@@ -3,7 +3,7 @@
 ## 2026-12-10 · Resultados visuales de las encuestas
 
 - RF33–RF36. Los resultados incluyen una barra, el porcentaje de participantes y el recuento por opción. Las respuestas propias se identifican con texto. En selección múltiple, el porcentaje de cada opción se calcula sobre el total de personas que votaron.
-- Caché PWA v58. Pasaron `npm run check` y las 44 pruebas generales. Chromium y WebKit verificaron los estados sin votos, con respuesta única y múltiple, el cambio de voto, el tema oscuro y la lectura de resultados en móvil. Pendiente de publicación junto con los ajustes de procesiones.
+- Caché PWA v58. Pasaron `npm run check` y las 44 pruebas generales. Chromium y WebKit verificaron los estados sin votos, con respuesta única y múltiple, el cambio de voto, el tema oscuro y la lectura de resultados en móvil. La versión publicada superó en Chromium las comprobaciones de encuestas y del orden de la ficha con datos ficticios. La API de producción respondió al control de salud. [Despliegue de Pages](https://github.com/AntonioMC12/bct_calvario/actions/runs/48597161987)
 
 ## 2026-12-10 · Orden del itinerario en la ficha de procesión
 
