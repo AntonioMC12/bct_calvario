@@ -1,22 +1,375 @@
 # Seguimiento del desarrollo
 
-## 2026-11-23 — Base inicial
+## 2026-12-10 · Itinerarios de procesiones
 
-Alcance acordado: arquitectura inicial y «Hola mundo», con commit y subida a GitHub.
+- RF09–RF15. El formulario de Procesión permite adjuntar, sustituir o retirar un GeoJSON con un trazado y etapas opcionales. La escritura comparte la transacción y el control de versión del evento. El itinerario se consulta desde la ficha con los mismos permisos que la convocatoria. Cambiar el tipo oculta el itinerario y conserva el archivo por si el evento vuelve a ser una procesión.
+- Se reutiliza el Web Component de `demo_SS` (`8ca36fe`) con importaciones relativas para servirlo sin Vite. MapLibre GL JS 6.21 se distribuye con su worker y licencia. El visor se carga al abrir la ficha y usa OpenFreeMap para el callejero con sus créditos. Los recursos del mapa y la cartografía se cargan bajo demanda. SQLite v14, PostgreSQL v12 y caché PWA v51.
+- Pasaron `npm run check`, 42 pruebas generales y 35 de PostgreSQL. En Chromium a 390 px se comprobó la carga desde Nuevo evento, el rechazo de un GeoJSON inválido, la apertura como músico, la cartografía y las etapas, el cambio de vista y la pausa del resumen, y la retirada del itinerario. El paquete del piloto incluye la actualización desde PostgreSQL 11.
+- Piloto publicado en GitHub Pages (`554e12d`) y Supabase. Se respaldaron los datos de Calvario, se migró el esquema a la versión 12 y se verificó la salud de la API y el acceso privado al evento. Se comprobó el recorrido completo en Chromium con la web publicada y datos de prueba aislados. [PR a main](https://github.com/AntonioMC12/bct_calvario/pull/1) · [Despliegue de Pages](https://github.com/AntonioMC12/bct_calvario/actions/runs/48550996191)
 
-Implementado:
+## 2026-12-10 · Instalación móvil y notificaciones en Inicio
 
-- Página estática en español, adaptable al ancho de pantalla.
-- Separación de HTML, estilos, JavaScript y servidor local.
-- Servidor con Node.js nativo, sin dependencias externas.
-- README, exclusiones de Git y guía para agentes.
+- RF37–RF40. Inicio muestra una guía de instalación una vez por pestaña en navegadores móviles, con pasos para iPhone, iPad y Android. Usa el diálogo nativo de instalación si el navegador lo ofrece. La guía se omite al abrir la app en modo independiente. Caché PWA v50.
+- RF33–RF36. En la app móvil instalada, Inicio permite solicitar el permiso y registrar el dispositivo con el flujo Web Push de Perfil. El botón aparece si el servidor admite Web Push y todavía se puede activar en ese dispositivo.
+- Pasaron `npm run check` y las 41 pruebas de `npm test`. Se comprobó la guía en WebKit y Chromium con emulación móvil y la activación y desactivación contra la API local con las interfaces de instalación y notificaciones simuladas. Queda por verificar el permiso del sistema y la recepción de un aviso en dispositivos físicos.
+- Publicado en GitHub Pages (`1145b2f`). La API del piloto anuncia Web Push habilitado con claves VAPID de producción. El trabajo `calvario-push-and-reminders` llama a `/jobs` cada minuto mediante `pg_cron` y la extensión `http`. La credencial de la llamada se guarda en Vault como `calvario_web_push_job_secret` y se comparte con la función mediante el secreto `CALVARIO_JOB_SECRET`. La llamada de comprobación devolvió HTTP 204.
 
-Decisión: mantener una base mínima y posponer framework, backend y persistencia hasta revisar la especificación y acordar la siguiente entrega.
+## 2026-12-06 · Ocultar controles de la partitura
 
-Comprobaciones realizadas correctamente: `npm run check`; respuestas HTTP 200 del HTML, CSS y JavaScript; presencia de «Hola mundo»; ruta inexistente con 404; POST con 405; HEAD con 200 y cuerpo vacío. Revisión de cambios con `git diff --check` antes de publicar.
+- RF29–RF32. En pantalla completa, el botón de la esquina superior izquierda permite alternar la visibilidad de los controles. Conserva la página y el zoom. Caché PWA v49.
+- Pasaron `npm run check` y las 41 pruebas. Se verificó el botón en WebKit con emulación horizontal de iPhone y en la pantalla completa de Chromium. Publicado en GitHub Pages (`f4c05be`) y verificado en los recursos públicos.
 
-Pendiente:
+## 2026-12-06 · Edición táctil, visor y avisos
 
-1. Analizar por completo la especificación funcional y el manual de marca v1.1.
-2. Definir stack, modelo de datos y primer caso de uso con alcance concreto.
-3. Implementar y verificar esa primera funcionalidad.
+- RF05–RF08. El menú del directorio permite completar la pulsación de «Editar ficha» aunque el navegador cambie el foco durante el toque. Se cierra con Escape o al pulsar fuera.
+- RF29–RF32. En pantallas táctiles, la vista ampliada de partituras retira el encabezado, ajusta el PDF a la anchura disponible y deja los controles de navegación, zoom y salida en una barra inferior. Caché PWA v48.
+- RF09–RF15 y RF33–RF36. El aviso enlazado muestra el título, tipo, fecha, horario, lugar y punto de encuentro que estén disponibles. Conserva el enlace al evento y la confirmación de lectura.
+- Pasaron `npm run check` y las 41 pruebas. En WebKit y Chromium con emulación táctil de iPhone se comprobó editar y guardar una ficha con un cambio de foco durante el toque, ampliar y cerrar el PDF a 390 y 320 px y abrir el evento desde la vista previa. Publicado en GitHub Pages (`f7af40e`). Se verificaron los recursos públicos y la salud de la API.
+
+## 2026-12-05 · Grabaciones y repertorio de eventos
+
+- RF09–RF15 y RF29–RF32. Los responsables de repertorio pueden subir un MP3, M4A o WAV de hasta 12 MB y guardar un enlace de YouTube por obra. El reproductor obtiene el archivo con la sesión de Calvario y libera el audio al salir de la vista. YouTube se abre desde un enlace al vídeo.
+- Quien gestiona eventos puede elegir y editar el repertorio de cada convocatoria. La ficha muestra las marchas según el orden de selección con sus grabaciones actuales. SQLite v13, PostgreSQL v11 y caché PWA v47. La importación conserva las grabaciones y comprueba su huella.
+- Verificado con `npm run check`, 41 pruebas generales y 34 de PostgreSQL. En Chrome a 390 px se comprobó la subida de un WAV, la selección de una marcha al crear un ensayo y la reproducción con una cuenta de músico. Piloto publicado en GitHub Pages (`93a8fd1`) y Supabase. Se comprobó el esquema 11, el recuento de los datos existentes, la salud de la API, el acceso autenticado y los recursos de la web pública.
+
+## 2026-12-05 · Segunda voz y visor a pantalla completa
+
+- RF05–RF08 y RF29–RF32. Director General puede asignar o retirar una segunda voz del mismo instrumento desde el directorio. Ambas voces dan acceso a sus partituras vigentes, incluidos enlaces directos, ZIP y copias guardadas. Se conserva la voz principal para agrupar la asistencia. SQLite v12, PostgreSQL v10 y caché PWA v46.
+- RF29–RF32 y RF37–RF40. El visor añade pantalla completa del navegador y usa todo el espacio de la app cuando el navegador no ofrece ese modo. Conserva la página y el zoom al cambiar de tamaño.
+- Pasaron `npm run check`, 40 pruebas generales y 33 de PostgreSQL. En Chrome se asignó una segunda voz desde el directorio, se abrió su PDF desde la cuenta de músico y se comprobó la entrada y salida de pantalla completa nativa y la alternativa a 390 px. Publicado en el piloto junto con las grabaciones y el repertorio de eventos.
+
+## 2026-12-05 · Cargos y permisos de la banda
+
+- DP02, RF05–RF08, RF09–RF15, RF17–RF24 y RF29–RF32. Director General conserva los permisos de Dirección y Administración. Director Musical gestiona eventos, asistencia y repertorio. Encargado de Personal pasa lista y consulta informes. Encargado de Material gestiona inventario y préstamos. Comunicación y RRSS gestiona convocatorias. Otro y Músico tienen acceso básico. Tesorería figura con el permiso de cuotas previsto para el futuro módulo.
+- La asignación se hace desde el directorio con permisos por cargo. Las correcciones de intenciones ajenas y los motivos privados siguen reservados a Director General. SQLite v11 y PostgreSQL v9 conservan las cuentas y sus sesiones y migran Encargado de Voz a Director Musical. Caché PWA v45.
+- Pasaron `npm run check`, las 40 pruebas generales y las 33 de PostgreSQL, incluidas las migraciones y la autorización por cargo. En Chrome a 390 px se comprobó el selector, la confirmación de Director General y las herramientas después de asignar Director Musical a una cuenta de prueba. Piloto publicado en GitHub Pages (`9fd345b`) y Supabase. Se verificaron el esquema 9, las dos cuentas de Dirección, la salud de la API y los recursos servidos por Pages.
+
+## 2026-12-05 · Validación por lotes de partituras
+
+- RF29–RF32. «Validar lote completo» publica, previa confirmación, todos los PDF pendientes que aparecen en la pantalla, incluso si pertenecen a obras distintas. La publicación se aplica en una transacción con los mismos permisos que la validación individual y registra cada partitura publicada. Si algún PDF del lote se ha descartado, se cancela la publicación completa. Caché PWA v44.
+- Pasaron `npm run check`, las 39 pruebas de `npm test` y las 33 de `npm run test:postgres`. En Chrome a 390 px se comprobó el acceso desde Repertorio, la cancelación, la publicación de PDF de dos obras y el estado de cola vacía. Publicado junto con los cargos. La API del piloto exige sesión activa para validar lotes.
+
+## 2026-12-04 · Encargados y destinatarios de eventos
+
+- DP02, RF05–RF08, RF17–RF24 y RF29–RF32. Dirección asigna los roles desde el directorio a miembros activos con cuenta. Encargado de material gestiona inventario, préstamos, obras y partituras. Encargado de Voz crea eventos y registra la presencia, incluida la de fichas sin cuenta.
+- RF09–RF15 y RF17–RF24. Al crear un evento se puede convocar a toda la banda o combinar componentes y grupos por instrumento. Se guarda la unión de miembros activos al crear el evento. La agenda personal, la descarga de adjuntos, los avisos, las respuestas y la presencia aplican la convocatoria. Dirección conserva acceso de gestión a todos los eventos y Encargado de Voz puede consultar los que crea o requieren lista.
+- Verificación local con 39 pruebas generales y 33 de PostgreSQL, incluidas las migraciones, permisos y convocatorias dirigidas. Recorrido de Chrome móvil para asignar roles, crear una convocatoria combinada, pasar lista y abrir material y repertorio. SQLite v10, PostgreSQL v8 y caché PWA v43. Piloto publicado en GitHub Pages (70b1739) y Supabase. Se comprobó la versión 8 del esquema, la salud de la API, el acceso autenticado exigido por el selector y los recursos de la web pública.
+
+## 2026-12-03 · Acciones de cuenta en una fila
+
+- RF05–RF08 y CP01. Actualizar datos y Cerrar sesión se distribuyen en dos columnas iguales, con controles de al menos 44 px. Se acorta la etiqueta de salida manteniendo el mismo comportamiento. Caché PWA v42.
+- Verificación: check y 38 pruebas generales; botones en la misma fila a 320 y 390 px en navegador. Publicación de interfaz en gh-pages.
+
+## 2026-12-03 · Directorio compacto
+
+- RF05–RF08 y CP01. Tarjetas con avatar y tipografía compactos, sin huecos para instrumentos vacíos; estado activo con indicador y cuenta propia identificada. Menú contextual ⋯ uniforme para editar y eliminar, manteniendo confirmación y permisos existentes. Controles de 44 px y navegación por teclado con cierre mediante Escape.
+- Búsqueda con icono, etiqueta accesible y contador de resultados; tarjetas en dos columnas en escritorio ancho. Ajuste del encabezado móvil. Caché PWA v41.
+- Publicado en gh-pages. Verificación: check y 38 pruebas generales; recorrido en navegador desde Perfil → Directorio → menú → Editar ficha y búsqueda sin resultados, a 320 y 390 px y escritorio.
+
+## 2026-12-03 · Eliminación definitiva de usuarios
+
+- RF05–RF08 y CP01. Dirección puede eliminar otras cuentas desde Directorio y Solicitudes, incluidas pendientes, rechazadas, inactivas y otros directores. Confirmación explícita; autoeliminación bloqueada. Se mantiene la baja reversible que conserva historial.
+- Se borra físicamente la fila de membresía y su hash de contraseña, sesiones, enlaces, identidades Google, suscripciones push y datos personales asociados. Los puestos de formación quedan vacíos y su versión aumenta. Los avisos de banda se conservan sin autor. El gestor que elimina asume la custodia de correcciones previas sobre otros miembros; el borrado se registra en auditoría solo con identificador. No requiere migración. Caché PWA v40.
+- Se exige devolver el material antes de borrar, para conservar el inventario real. Las copias históricas externas a la base activa siguen su propia retención. La identidad externa de Firebase no permite acceso sin una membresía aprobada; se elimina la vinculación local, no la cuenta externa de Google.
+- Cuenta solicitada eliminada del piloto y comprobada su ausencia y la de sus credenciales asociadas, sin guardar datos personales en Git. API desplegada y control publicado en gh-pages.
+- Verificación: check, 38 pruebas generales y 32 de PostgreSQL aislado. API remota con salud ready; recurso publicado con el nuevo control. Navegador desde inicio de sesión → Gestión → Directorio → confirmación de borrado y cancelación. Las pruebas HTTP verifican borrado real, sesiones revocadas, rechazo de login, permisos, autoeliminación, material pendiente y limpieza de relaciones.
+
+## 2026-12-03 · Botón de acceso con Google
+
+- Se retira «Otra cuenta» y «Continuar con Google» ocupa todo el ancho en ambos formularios. Caché PWA v39.
+
+## 2026-12-03 · Acceso móvil según la referencia
+
+- RF05–RF08 y CP01. Se recompone la pantalla de entrada con la foto, el escudo y el panel de la referencia. El selector cambia entre Iniciar sesión y Solicitar acceso por las rutas existentes. Google sigue disponible en ambos formularios cuando está configurado. Se conserva la contraseña en el alta por correo y el campo de voz cuando corresponde.
+- El acceso ocupa la altura visible en móvil y la foto absorbe el espacio restante. El panel puede desplazarse si el contenido supera la altura disponible por el teclado, los errores o el tamaño de texto. Caché PWA v38. Publicación de la interfaz en GitHub Pages.
+- Se comprobó en navegador a 320 × 568, 375 × 667 y 390 × 844. Ambos formularios caben completos con Google habilitado y una voz visible en la solicitud. Se envió una solicitud de prueba desde el selector. Pasaron check y 36 pruebas.
+
+## 2026-12-03 · Solicitudes con revisión manual y acceso sin tirador
+
+- RF05–RF08 y CP01. El usuario elige explícitamente revisión manual por Dirección sin confirmar el correo. El piloto habilita allowManualRequests: las altas con nombre, correo, contraseña, instrumento y voz quedan pendientes, sin acceso a los datos privados hasta aprobación. Si se configura envío de correo, las nuevas altas siguen exigiendo verificación. No se marcan correos como verificados por aprobar manualmente, ni se permite vincular fichas sin confirmar identidad.
+- La API distingue accessRequestsEnabled de mailEnabled. La pantalla muestra Solicitar acceso aunque no haya envío de correo; recuperación sigue dependiendo de correo configurado. Gestión muestra Revisión manual en solicitudes sin correo confirmado.
+- Se elimina el pseudoelemento de la barra decorativa del panel de acceso y se ajusta el margen superior. Caché PWA v35. No cambia el esquema.
+- Verificación: check, 36 pruebas generales y 30 PostgreSQL. El ensayo Edge cubre alta sin correo configurado, contraseña corta, duplicados, bloqueo de datos antes de aprobación, imposibilidad de autoaprobar, aprobación por Dirección y posterior acceso sin marcar el correo como verificado. El modo manual permanece desactivado salvo configuración explícita del servidor.
+- Navegador en demo aislada: Solicitar acceso → formulario → Solicitud pendiente → revisión y aprobación por Dirección. Revisado a 390 px: sin tirador y formulario accesible. API desplegada: accessRequestsEnabled true con mailEnabled false. Se inicia la publicación en Pages.
+
+## 2026-12-03 · Sesión persistente y acceso Google
+
+- RF05–RF08 y CP01. Por petición del usuario, las nuevas sesiones caducan a los 365 días tanto en el piloto como en local. Se mantienen la revocación por cierre, cambio de contraseña y baja. Las sesiones existentes conservan su caducidad; se aplica el año al volver a entrar.
+- El piloto migra el token de sessionStorage a localStorage para conservarlo al cerrar la pestaña o la PWA. La salida sin conexión conserva por separado el token a revocar y no lo utiliza para consultar datos; al reconectar se revoca y elimina. No cambia el esquema.
+- Google deja de forzar select_account en el acceso habitual. Usar otra cuenta de Google sí abre el selector; Perfil ofrece Cerrar sesión / cambiar de cuenta. Vincular una cuenta conserva el selector y popup, sin guardar la contraseña.
+- Se implementa retorno de signInWithRedirect en móvil/iPad con persistencia temporal y marcador de operación consumido una sola vez. Solo se activa si authDomain coincide con el host: el helper debe servirse en /__/auth/ según https://firebase.google.com/docs/auth/web/redirect-best-practices. CALVARIO_FIREBASE_AUTH_DOMAIN permite configurar ese dominio. GitHub Pages actual usa un dominio Firebase externo, por lo que mantiene popup: habilitar redirección móvil real queda pendiente de disponer del helper en el mismo sitio. No se realiza una migración de alojamiento en esta entrega.
+- Verificación: check, 36 pruebas generales y 30 PostgreSQL. Se prueban reapertura, migración de sesión, cierre sin conexión y revocación, expiración anual, selector normal/otra cuenta, retorno único de redirect y alternativa popup. Navegador: SDK Google carga y habilita acceso, inicio de sesión de prueba, cierre/reapertura conservando acceso y salida desde Perfil. No se dispone de iPhone físico ni se completa OAuth real con una cuenta personal.
+- Caché PWA v34. API desplegada con health ready; se inicia la publicación en Pages, autorizada por el usuario. La comprobación OAuth completa en iPhone sigue pendiente.
+
+## 2026-12-03 · Conceder Dirección desde el directorio
+
+- RF05–RF08 y CP01. Un director activo puede conceder Dirección desde Gestión → Directorio → Editar ficha a un músico activo con cuenta. Se confirma el alcance de los permisos y se registra actor, destinatario y fecha en auditoría.
+- La API comprueba el rol y la membresía activa, también dentro de la transacción. Rechaza músicos sin cuenta, miembros inactivos y usuarios que ya tienen Dirección. No se modifica la contraseña ni los datos musicales. El nuevo rol se aplica en las siguientes peticiones; una sesión abierta puede necesitar recargar para mostrar Gestión.
+- Verificación: check, 34 pruebas generales y 30 PostgreSQL. Cobertura de acceso anónimo, músico, autopromoción, inactivos, fichas sin cuenta, repetición, auditoría y concesión por el nuevo director. En demo aislada se recorrió el directorio, se canceló la confirmación y después se concedió el rol, visible en el listado.
+- Caché PWA v33. API desplegada y health ready; se inicia la publicación del cliente en Pages. No requiere migración del esquema.
+
+## 2026-12-03 · Material por categorías
+
+- Se retira el código de formularios, fichas, solicitudes y préstamos visibles. Se conserva internamente por compatibilidad y se genera automáticamente para nuevas fichas.
+- El inventario se agrupa por categoría y mantiene la búsqueda y los filtros. La categoría se crea al guardar el material; el campo sugiere categorías ya utilizadas.
+- La ficha abre con los datos y la edición colapsados. Editar despliega el formulario y Cancelar vuelve a cerrarlo.
+- Verificación: npm run check y 33 pruebas correctas. En una demo aislada se recorrió Gestión → Material → Añadir material, se creó Bombardino en Viento sin código manual y se comprobó la ficha cerrada, Editar, Cancelar y la agrupación del inventario. Caché PWA v32. También pasaron las 29 pruebas PostgreSQL. Se aplicó la migración remota al esquema 7 conservando la ficha existente y se desplegó la API, con health ready. Se publica el cliente en Pages.
+
+El [estado y los pendientes de Calvario](estado-y-pendientes.md) recoge la cobertura actual y los requisitos añadidos el 26 de noviembre de 2026. Las entradas siguientes conservan el historial de cada entrega.
+
+## 2026-11-27 · Partituras en filas compactas
+
+- RF29–RF32. En el catálogo, cada parte reúne los datos a la izquierda y las acciones de icono a la derecha en una única fila. Se elimina el icono decorativo de archivo, se agrupan tamaño y estado y se conservan nombres accesibles y ayudas para Ver, Descargar y Guardar sin conexión. Las acciones miden 40 px y no saltan debajo de los datos.
+- Verificado a 475 px (fila de 62 px de alto) y 320 px (texto adaptado, acciones de 42 px y sin desbordamiento). Pasaron check y las 32 pruebas generales. Caché PWA v30. Se lanza la publicación en Pages sin esperar a su finalización.
+
+## 2026-11-27 · Barra uniforme de acciones de partitura
+
+- Ver, Descargar y Guardar forman una barra de columnas iguales bajo los datos de cada parte, con icono sobre el texto y separadores interiores. Ver conserva el énfasis de color. Guardar mantiene el nombre accesible y la ayuda «Guardar sin conexión». El foco de teclado se dibuja dentro de la barra.
+- Se comprobó en la demo a 390 y 320 px; a 320 las tres acciones tienen la misma altura y anchura (77 px), sin saltar de fila. Pasaron check y las 32 pruebas generales. Caché PWA v29. Se publica en Pages sin esperar a terminar el despliegue.
+
+## 2026-11-27 · Visor de partituras dentro de Repertorio
+
+- RF29–RF32 y RF37–RF40. Las acciones se compactan como Ver, Descargar y Sin conexión. Ver abre un diálogo de lectura en la misma página, con navegación entre páginas, zoom y ajuste de anchura; en móvil llena la pantalla. También se usa desde la obra, la validación y Descargas.
+- Se añade pdfjs-dist 5.4.624, fijado en el lockfile, para representar el PDF en canvas sin depender del visor nativo de cada móvil. El módulo, worker, fuentes, mapas y decodificadores se sirven desde el propio sitio; la compilación los copia desde node_modules junto con su licencia. La CSP permite compilar los decodificadores WebAssembly, sin habilitar evaluación de JavaScript. La caché PWA v28 incluye el visor, sus fuentes básicas y decodificadores para leer las copias guardadas sin conexión.
+- Se mantienen la descarga autenticada y el control de cuenta sobre las copias locales. El visor se destruye al cerrar, navegar o limpiar los datos privados; se libera su worker y se limita el tamaño del canvas. Los documentos visualizados no se guardan automáticamente.
+- Verificación: check y 32 pruebas generales, incluido el empaquetado del visor en Pages. En la demo se abrió un PDF ficticio de dos páginas, se probó el cambio de página, zoom, cierre y regreso a Repertorio y se revisó la disposición móvil a 390 px. Se guardó el PDF y, tras detener el servidor y recargar, se comprobó su lectura dentro del visor sin conexión.
+- Se publica el cliente en Pages; no se cambia el esquema ni la API remota. No se espera a terminar el despliegue, según la preferencia del usuario.
+
+## 2026-11-27 · Espaciado de Material
+
+- Se separan cabecera, solicitudes, filtros y resultados con un ritmo de 1,5 rem. Se elimina el margen duplicado del título de solicitudes. En móvil, Añadir material llena su fila y los filtros se apilan; en anchuras mayores los campos se alinean por la base.
+- Verificado en la demo a 512 y 320 px, con resultados vacíos; sin desbordamiento horizontal a 320 px. Pasaron check y las 32 pruebas generales. La caché PWA pasa a v27. Se publica el ajuste de interfaz en Pages sin cambios en la API ni el esquema; no se espera al despliegue.
+
+## 2026-11-27 · Publicación de cambios pendientes
+
+- Se prepara la publicación conjunta del catálogo de instrumentos y voces, la edición de integrantes y las solicitudes de material. Los cambios de acceso con Google ya están configurados en los servicios del piloto.
+- La base remota se actualiza desde el esquema 4 al 6 con las migraciones aditivas de instrumentación y solicitudes de material. El paquete de Pages y Edge se genera desde la misma copia de código. Verificación previa: check, 32 pruebas generales, 28 pruebas PostgreSQL local y revisión de los flujos en navegador.
+- Se lanza la publicación de Pages y la actualización de calvario-api. Por petición del usuario, no se espera a la finalización del despliegue; la comprobación posterior de la versión publicada queda pendiente.
+
+## 2026-11-27 · Acceso con Google activado en el piloto
+
+- RF01–RF04, RF41 y CP01. Se habilita Google en Firebase, se registra la app web y se autoriza el dominio de GitHub Pages del piloto. Supabase conserva los identificadores públicos y la credencial Admin en secretos de Edge Functions; no se añaden credenciales al repositorio.
+- La API publicada devuelve la configuración de Google y el botón de acceso carga correctamente. Se comprobó el selector de cuenta, la autenticación real y la validación por el servidor hasta el formulario de solicitud de una identidad nueva. No se envió ninguna solicitud ni se cambió su rol. Las cuentas existentes siguen requiriendo vincular Google desde Perfil tras entrar con contraseña; las altas nuevas requieren aprobación de la banda.
+- Esta operación configura el acceso en la versión ya publicada. Los cambios locales de instrumentación y solicitudes de material siguen pendientes de publicación.
+
+## 2026-11-27 · Solicitudes de material de la banda
+
+- Ampliación de Material solicitada por el usuario, con los permisos de RF05–RF08 y las comprobaciones de CP01. Perfil → Mi material muestra solicitudes propias, préstamos activos e historial de devoluciones. Pedir material abre un diálogo con las unidades disponibles agrupadas por nombre y categoría; se pide una unidad por solicitud. Se excluyen piezas prestadas, archivadas, en reparación o fuera de servicio.
+- Dirección y Administración mantienen el alta y edición de piezas desde Gestión → Material y disponen de una cola para aprobar o rechazar solicitudes. Aprobar asigna una unidad disponible del mismo nombre y categoría y registra el préstamo en una transacción. Las peticiones no reservan existencias; al agotarlas se rechazan las demás pendientes de ese grupo. El solicitante puede cancelar las pendientes propias. Las devoluciones reponen disponibilidad.
+- El servidor comprueba membresía activa, permisos, propietario, estado de la petición y disponibilidad. Los músicos no reciben notas internas, peticiones ajenas ni datos de otros prestatarios. Se conservan la auditoría y las restricciones contra préstamos simultáneos de una misma pieza.
+- Migraciones SQLite 008 y PostgreSQL 006; esquema PostgreSQL 6, importación de SQLite 8 y paquete upgrade-from-v5.sql. Caché PWA v26. Sin dependencias nuevas.
+- Verificación: check, 32 pruebas generales y 28 PostgreSQL local. Cubren permisos, privacidad, cancelación, duplicados, aprobación concurrente, asignación de varias unidades del mismo tipo, devolución, reparación, archivo e importación de solicitudes. En navegador se recorrieron alta y edición por Administración, solicitud y cancelación por músico, aprobación por Dirección y consulta del préstamo concedido. Pendiente publicar y aplicar las migraciones en el piloto.
+
+## 2026-11-27 · Edición musical de integrantes
+
+- RF05–RF08, CP01. Las cuentas de Dirección y Administración consultan los integrantes en Gestión → Directorio → Editar ficha. La edición usa los instrumentos del catálogo y las voces o partes dependientes del instrumento; cambiarlo limpia la voz anterior.
+- Se conserva la asignación antigua al abrir y guardar una ficha. Las asignaciones nuevas se validan en el servidor; un músico no puede consultar el directorio de gestión ni editar otros integrantes. Administración mantiene los mismos permisos que Dirección con el rol de gestión unificado existente.
+- Verificado en navegador con Administración: abrir el directorio, editar un músico y guardar Bombardinos / Voz 2, visible después en la lista. Pasaron check, 31 pruebas generales y 27 de PostgreSQL local, con cobertura de edición por ambas cuentas y rechazo de combinaciones inválidas. Caché PWA v25. Pendiente publicar en el piloto.
+
+## 2026-11-27 · Instrumentos y voces en las solicitudes
+
+- RF01–RF08, CP01. Dirección define los instrumentos y las voces o partes de cada instrumento desde Gestión → Catálogo musical. Se admite el mismo nombre de voz en distintos instrumentos. Retirar un instrumento retira sus opciones de voz, sin modificar las fichas ni las partituras existentes.
+- Las solicitudes por correo y Google seleccionan un instrumento del catálogo. Solo se muestra el selector de voz cuando el instrumento tiene voces, y entonces es obligatorio. Cambiar de instrumento limpia la voz. El servidor rechaza instrumentos ajenos y combinaciones inválidas.
+- Compatibilidad provisional: mientras no se haya creado ningún instrumento, el alta conserva los campos de texto anteriores. Las voces antiguas sin asociación se identifican en el catálogo como «Sin instrumento asignado»; Dirección debe recrearlas vinculadas a su instrumento para ofrecerlas en las solicitudes.
+- Migración SQLite 007 y PostgreSQL 005 (esquema 5); la compilación del piloto incluye upgrade-from-v4.sql. Caché PWA v24. No hay nuevas dependencias.
+- Verificación: check, 31 pruebas generales y 27 pruebas PostgreSQL local. En navegador se recorrió Acceso → Gestión → Catálogo, se creó Bombardinos / Voz 2 y se comprobó su selección desde el alta pública. Queda pendiente publicar y aplicar la migración en el piloto.
+
+## 2026-11-26 · Acceso a pasar lista en el detalle del evento
+
+- Dirección encuentra «Pasar lista» debajo del título, como acción principal junto a «Editar». Antes del inicio, su lugar muestra la hora de apertura. El ajuste es de interfaz y la caché de la PWA pasa a `v23`.
+- En la demo se comprobaron la disposición a 320, 390 y 1280 px, el acceso a edición, la apertura de la lista con teclado y la vista de músico. Pasaron `npm run check` y las 30 pruebas de `npm test`.
+
+## 2026-11-26 · Lista de presencia por convocatoria
+
+- Dirección puede activar «Pasar lista» al crear o editar un evento. La opción viene marcada en ensayos nuevos. Las convocatorias existentes conservan la lista habilitada y las presencias registradas. Una lista con marcas de presencia debe mantenerse habilitada.
+- El botón del evento abre el registro para todos los miembros activos, incluidos los que no tienen cuenta. En las convocatorias futuras muestra la hora a la que se abre la lista. Gestión agrupa las listas disponibles y las futuras. El informe usa los eventos iniciados y vigentes con lista habilitada y apila los campos de fecha en móviles estrechos.
+- Se añaden las migraciones SQLite 006 y PostgreSQL 004 y el paquete `upgrade-from-v3.sql`. Pasaron `npm run check`, 30 pruebas generales y 26 de PostgreSQL local. Se ejecutó el SQL de instalación y de actualización desde PostgreSQL 3 en bases aisladas. En la demo se creó un ensayo, se registró presencia desde su detalle y se comprobó el informe a 320 px.
+
+## 2026-11-26 · Partituras desplegables en el detalle de obra
+
+- El detalle muestra una fila plegada por partitura con instrumento, voz, tamaño y estado. Al abrirla se ven el nombre del archivo y sus acciones. Las versiones anteriores conservan su propia sección y los permisos siguen aplicándose al listado y a las acciones.
+- Los recursos de la PWA se revalidan al recargar con conexión y se sirven desde la caché cuando falla la red. La caché pasa a `v22`. Se probó en la demo una obra con tres partes, la apertura con teclado, el guardado con la fila abierta, los permisos por rol y la recarga sin conexión. Pasaron `npm run check` y las 29 pruebas.
+
+## 2026-11-26 · Repertorio desplegable por obras
+
+- Cada obra tiene una ficha desplegable con título, autoría y recuento de las partituras visibles. Las partes aparecen ordenadas por instrumento y voz. Dirección abre el catálogo completo por defecto y puede volver a «Mis partituras». El repertorio del músico mantiene el filtro de instrumento y voz. La ficha «Ver obra» permite consultar el detalle y, para Dirección, el historial de versiones.
+- Se comprobó una obra ficticia con tres partes a 320, 512 y 1280 px, la apertura con teclado y el guardado sin conexión dentro de la ficha. Con una cuenta de músico solo se mostró su parte. Pasaron `npm run check` y las 29 pruebas. La caché de la PWA pasa a `v21`.
+
+## 2026-11-26 · Legibilidad de Asistentes y Repertorio
+
+- Asistentes muestra los filtros en dos columnas en móvil, con el recuento separado de la etiqueta. En Repertorio, las fichas de partitura reservan una fila completa para el instrumento, la voz y el estado y sitúan los botones debajo. Se comprobaron los filtros y el buscador de asistentes, y el ancho de las fichas a 320, 512 y 1280 px. Pasaron `npm run check` y las 29 pruebas. La caché pasa a `v20`.
+
+## 2026-11-26 · Selectores y acciones superiores
+
+- «Mes / Lista» ocupa todo el ancho del calendario. Se comprobó la alineación en las dos vistas a 320, 390, 512 y 1280 px. Pasaron `npm run check` y las 29 pruebas. La caché de la PWA pasa a `v19`.
+- Avisos y Repertorio comparten el selector de ancho completo, con dos opciones del mismo tamaño y selección destacada. En móvil, «Nuevo aviso» y «Nuevo evento» llenan su fila. En Repertorio, la descarga queda debajo de las acciones de gestión y el buscador gana anchura en pantallas estrechas. Se probaron las tres pantallas a 320, 512 y 1280 px.
+
+## 2026-11-26 · Botones de navegación y gestión
+
+- «Ver calendario», «Ver todos», «Repertorio» y «Descarga por lotes» tienen fondo, borde e icono. En la demo se revisaron los tamaños de móvil y escritorio y se abrieron los cuatro destinos. La caché de la PWA pasa a `v18`.
+- El mismo estilo se aplica a la edición de convocatorias, las fichas del Directorio y de Material, la sustitución de partituras y el regreso a Inicio desde un error. Se probaron en la demo las cuatro acciones de gestión. Pasaron `npm run check` y las 29 pruebas.
+
+## 2026-11-26 · Acciones de Dirección en Repertorio
+
+- «Cargar partituras» y «Validar partituras» aparecen juntas sobre los filtros, con iconos y jerarquía de botón principal y secundario. En móviles estrechos se apilan. Se verificaron los dos destinos y la vista de músico en la demo. Pasaron las 29 pruebas de `npm test`.
+
+## 2026-11-26 · Asistencia desde Inicio y mapa de la convocatoria
+
+- Los iconos y textos de «Asistiré» y «No asistiré» quedan centrados en ambos estados. Se comprobó en la demo tras seleccionar cada respuesta. Pasaron las 29 pruebas y la caché de la PWA pasa a `v17`.
+- El próximo ensayo con respuestas abiertas permite indicar «Asistiré» o «No asistiré» directamente desde Inicio. Si antes hay otro evento, el ensayo tiene su propia tarjeta. Se reutilizan el guardado, la cola sin conexión y el cierre de respuestas de las convocatorias. El motivo opcional se edita en el detalle.
+- El detalle incorpora un mapa de Google Maps con el lugar y la localidad de la convocatoria, seguido de los accesos a Mapas y al archivo de calendario. El punto de encuentro permanece como indicación de texto. El mapa requiere conexión y la caché de la PWA pasa a `v16`.
+- Pasaron `npm run check` y las 29 pruebas de `npm test`. En la demo del navegador se enviaron ambas respuestas desde Inicio, se verificó la selección tras recargar y se comprobó que carga el mapa integrado.
+
+## 2026-11-26 · Acceso adaptable y escudo de la banda
+
+- El acceso presenta la portada y el formulario apilados en móvil y en dos columnas desde 840 px. La portada muestra el escudo vectorial facilitado y el nombre completo «Banda de Cornetas y Tambores del Santísimo Cristo del Calvario».
+- Los campos de acceso, alta y recuperación usan al menos 16 px para evitar que Safari en iOS amplíe la página al enfocarlos. Se conserva el zoom manual. El escudo se sirve en el paquete del piloto y se precarga en la caché `v15`.
+- Pasaron `npm run check`, las 29 pruebas de `npm test` y la compilación del piloto. La demo se comprobó en vistas de 320 a 1440 px, incluida una vista horizontal. Se probó el acceso, la visibilidad de la contraseña y la navegación a alta y recuperación. Queda pendiente probar el foco con el teclado de un iPhone físico.
+
+## 2026-11-26 · Login Cinemático de Stitch
+
+- El acceso reproduce la composición móvil de «Login Cinemático · CALVARIO» con la fotografía original de Stitch, la corona, Cinzel, Plus Jakarta Sans y el formulario marfil. En escritorio se centra el marco de la maqueta. Los indicadores del dispositivo los aporta el sistema. [Proyecto de Stitch](https://stitch.withgoogle.com/projects/5747176225622362011)
+- Los campos y enlaces usan los métodos configurados en Calvario. El selector de recuerdo guarda solo el correo cuando se activa y se completa el acceso. Al desactivarlo se borra el correo guardado. El acceso con Google queda deshabilitado cuando el proveedor no está configurado.
+- La fotografía y Plus Jakarta Sans se sirven desde el mismo origen y se incluyen en la caché `v14`. El paquete estático incorpora la licencia SIL OFL de la fuente. [Plus Jakarta Sans en Google Fonts](https://fonts.google.com/specimen/Plus+Jakarta+Sans)
+- Pasaron `npm run check` y las 29 pruebas de `npm test`. La demo se comprobó en móvil y escritorio, con acceso, visibilidad de contraseña, recuerdo del correo, solicitud y recuperación. La publicación se inicia mediante `gh-pages`.
+
+## 2026-11-26 · Renovación visual de Calvario
+
+- RF09–RF15, RF17–RF24 y RF29–RF41. Se revisaron las 16 pantallas de [Calvario PWA Gestión Banda en Stitch](https://stitch.withgoogle.com/projects/5747176225622362011). Inicio, Calendario, Repertorio, Avisos, Perfil y las herramientas de Dirección comparten tipografía Inter, identidad en Cinzel, fondo marfil y acentos rojos y dorados. Las composiciones se adaptan al ancho de pantalla y muestran los estados, datos y permisos de la aplicación.
+- El acceso usa un panel fotográfico con el escudo de la banda y un formulario con etiquetas visibles. La portada es una ilustración fotográfica generada con ImageGen e integrada como JPEG local en `public/login-hero.jpg`. La misma composición acompaña la solicitud, la recuperación y los estados de la cuenta.
+- La navegación utiliza barra inferior en móvil y barra lateral en escritorio. Las animaciones de entrada y de interacción respetan `prefers-reduced-motion`. La foto se incluye en el paquete del piloto y en la caché `v13` de la PWA. El cambio no requiere migraciones.
+- Pasaron `npm run check` y las 29 pruebas de `npm test`. Se revisó en navegador la demo aislada en móvil y escritorio, en tema claro y oscuro, con sesiones de músico y Dirección.
+- El código de la entrega es `59fa4c5`. GitHub Pages publica `6a492ef` desde `gh-pages`. Se comprobó que la pantalla de acceso abre en la URL pública, que la portada y la caché `v13` coinciden con el paquete y que la API responde desde ese origen. [Despliegue de GitHub Pages](https://github.com/AntonioMC12/bct_calvario/actions/runs/45851380226)
+
+<details>
+<summary>Instrucción de ImageGen para la portada</summary>
+
+> Use case: photorealistic-natural. Asset type: editorial photograph for the sign-in page of Calvario, a Spanish cornet and drum band. Primary request: a richly textured close-up of a polished brass Spanish marching cornet resting diagonally over folded black wool band uniform fabric with a restrained dark-crimson seam. Single instrument, authentic compact tubing and warm brass reflections. Style: premium editorial still-life photography, calm and contemporary, realistic materials. Composition: vertical 2:3, cornet centered slightly to the right, bell pointing towards the upper right, instrument visible in the middle half for a horizontal mobile crop, charcoal negative space in the lower third for overlaid web lettering. Lighting: soft directional late-afternoon stage light, deep garnet and near-black shadows, muted champagne-gold highlights. No people, logos, insignia, text, graphics, or watermarks.
+
+</details>
+
+## 2026-11-26 · Publicación del piloto con Dirección e inventario
+
+- GitHub Pages publica `f35c9cf` desde `gh-pages` y sirve los archivos de la PWA con caché `v12`. El código de la entrega es `ab7f2df`.
+- Supabase se actualizó del esquema 1 al 3 antes de desplegar `calvario-api`. Se guardó una copia lógica cifrada fuera de Git y se comprobó su restauración en PostgreSQL aislado, incluidas las huellas de los PDF.
+- La API publicada devuelve `ready`, responde desde el origen de Pages y exige sesión para el inventario. Se conservaron los recuentos de miembros y archivos, y el esquema sigue privado. El asesor de seguridad de Supabase no detectó incidencias.
+- Quedan por validar los proveedores reales de Google, correo y Web Push y completar la aceptación del piloto en dispositivos físicos.
+
+## 2026-11-26 · Dirección, inventario y repertorio autorizado
+
+- DP02 y RF01–RF08. Administración se integra en Dirección. La migración conserva los identificadores y las sesiones de las cuentas. Dirección vincula una solicitud de correo verificado o Google a una ficha sin cuenta al aprobarla. Se mantienen el perfil musical, la presencia, las asignaciones de material y la identidad de acceso.
+- Dirección registra inventario por pieza, préstamos a miembros activos y devoluciones. Se rechazan préstamos simultáneos de la misma pieza y el archivo conserva el historial. El catálogo editable ofrece sugerencias de instrumentos, voces y géneros y admite los valores libres existentes.
+- RF29–RF32 y CP07. Los músicos acceden a las partituras vigentes de su parte en el catálogo, por enlace directo y en ZIP. La app depura las descargas internas al actualizar el catálogo. Dirección puede sustituir un PDF y consultar las versiones anteriores. La sustitución se publica solo tras validar la nueva versión.
+- Se añade `pdf-lib` para comprobar la estructura, el acceso a las páginas y el cifrado durante la carga. `fflate` genera el ZIP sin volver a comprimir los PDF y el servidor lo entrega leyendo un PDF cada vez. Los adjuntos de eventos mantienen su política de acceso.
+- La migración SQLite 005 y la de PostgreSQL 003 conservan los datos. La compilación genera el esquema completo y las rutas de actualización desde PostgreSQL 1 y 2. La importación acepta copias SQLite 3, 4 y 5. La caché de la app pasa a `v12`.
+- Pasaron `npm run check`, 29 pruebas generales y 25 de PostgreSQL local. Se ejecutaron el SQL de instalación y los dos SQL de actualización sobre bases aisladas. Deno comprobó el paquete Edge. En el navegador se verificaron inventario, catálogo, vinculación de solicitud, sustitución de PDF y el contenido de los ZIP completo y por selección. Quedan la configuración y la aceptación con el piloto real.
+
+## 2026-11-26 · Miembros sin cuenta y directorio
+
+- RF01, RF05, RF08 y RF22–RF24. Administración y Dirección pueden crear fichas sin cuenta desde Gestión → Directorio, editar los datos de músicos activos y darles de baja. Para dar de alta una ficha basta el nombre. Instrumento y voz son opcionales y siguen siendo texto libre hasta definir el catálogo (DP01).
+- Las fichas sin cuenta se incluyen en presencia, informes y formaciones. Las usan las mismas referencias que las membresías con cuenta, con correo vacío en base de datos y acceso por contraseña deshabilitado. Los avisos se destinan a las cuentas activas. La baja conserva las anotaciones y revoca sesiones y enlaces temporales. Queda pendiente vincular una ficha a una futura solicitud de acceso sin duplicar el miembro.
+- La migración SQLite 004 y la de PostgreSQL 002 conservan las referencias existentes. El paquete del piloto incluye `upgrade-from-v1.sql`. La importación acepta copias SQLite de las versiones 3 y 4. La caché de aplicación pasa a `v11`.
+- Pasaron `npm run check`, 24 pruebas generales y 20 de PostgreSQL local. En navegador y con una demo aislada se creó y editó una ficha, se registró su presencia en un ensayo y se comprobó que seguía en el informe después de la baja.
+
+## 2026-11-24 · Permisos de Administración y Dirección
+
+- DP02. Administración y Dirección comparten los permisos de gestión en la interfaz y la API. Ambos roles pueden gestionar formaciones, asistencia, obras, partituras y avisos. Los motivos privados de ausencia son visibles para quien los escribió y para ambos roles de gestión. El informe de asistencia sigue siendo agregado.
+- Los perfiles mantienen sus nombres y los músicos conservan sus permisos. El cambio no requiere migración y actualiza la caché de la PWA a `v10`.
+- Se comprobó en navegador que ambos roles tienen las mismas herramientas y acceden a los motivos privados, con una cuenta de músico como control. Pasaron `npm run check`, 22 pruebas generales y 18 de PostgreSQL.
+
+## 2026-11-24 · Carga de partituras por dirección
+
+- RF31–RF32. Dirección puede entrar en Carga de partituras, crear obras y subir PDF en lotes. El catálogo de gestión muestra obras aún sin archivos para que puedan usarse como destino. Editar los datos de una obra existente sigue reservado a administración. Los PDF nuevos quedan privados hasta que dirección los valide expresamente.
+- Se comprobó en navegador el recorrido completo de carga y validación por dirección, incluida la visibilidad para el músico después de validar. Pasaron `npm run check`, 22 pruebas generales y 18 de PostgreSQL. La caché de la PWA pasa a `v9`.
+
+## 2026-11-24 · Selector de tema
+
+- RF37–RF40. Perfil permite elegir tema Claro, Oscuro o Sistema. La preferencia se guarda en el navegador y se aplica antes de cargar los estilos. El modo Sistema sigue los cambios del dispositivo y la caché de la PWA pasa a `v8`.
+- Se comprobaron los tres modos, la persistencia, la sincronización entre pestañas y el cambio sin conexión. Pasaron `npm run check` y las 21 pruebas de `npm test`.
+
+## 2026-11-24 · Rediseño de las pantallas restantes
+
+- RF01–RF08 y RF41. Acceso, solicitud, verificación, recuperación y estado de la cuenta usan el diseño de Calvario. Perfil reúne historial, descargas, ajustes y herramientas del rol. El directorio interno permite buscar componentes y las solicitudes conservan la verificación previa a la aprobación.
+- RF21–RF28. Dirección dispone de un selector de convocatorias, lista de presencia con filtros y totales, e informe por fechas, tipo, instrumento y voz, con CSV e impresión a PDF. Hasta validar el alcance definitivo de DP05, el informe se reserva a dirección, excluye motivos y nombres, y cuenta parejas de evento y componente con alguna anotación. La tasa se calcula sobre la presencia comprobada. Administración puede reordenar filas de formación y descartar cambios antes de guardar.
+- RF29–RF36. El repertorio agrupa por género y da acceso a las copias sin conexión. Administración puede crear y editar obras y cargar lotes de PDF. Dirección dispone de una cola de validación y un editor de comunicados con borrador durante la sesión, vista previa, convocatoria vinculada y recuento agregado de lecturas. Se mantiene como audiencia la banda activa y el seguimiento agregado se reserva a dirección mientras se valida DP10.
+- Las maquetas son referencias de interfaz. La presencia conserva los estados oficiales de RF22 y se distingue de la intención. La difusión conserva el canal interno y el push opcional de RF36. Los cambios no requieren migración y actualizan la caché de la PWA a `v7`.
+- Se verificaron los tres roles en navegador con una demo aislada: solicitud, directorio, formaciones, carga y validación de partituras, presencia, informe y exportación, publicación y lectura de avisos y descarga local. Pasaron `npm run check`, las 21 pruebas de `npm test` y las 17 de `npm run test:postgres`.
+
+## 2026-11-24 · Rediseño de Inicio, Calendario y Detalle de evento
+
+- RF09–RF15, RF17–RF24 y RF33–RF40. Las tres vistas siguen las propuestas de Calvario PWA Gestión Banda en Stitch. Inicio destaca la próxima convocatoria y muestra avisos pendientes y partituras acordes al instrumento. Calendario conserva las vistas Mes y Lista. Detalle reúne convocatoria, asistencia, asistentes y documentos.
+- La navegación usa cinco destinos en móvil y una barra lateral en escritorio. Los avisos sin leer se cuentan con los datos de la sesión. Las acciones de administración y dirección conservan sus condiciones de rol, estado del evento y conexión. La interfaz usa recursos locales y actualiza la versión de la caché de la PWA a `v6`.
+- Se verificaron en la demo aislada los tres roles, las vistas del calendario, el guardado de asistencia y su privacidad, la lectura de avisos, la apertura de PDF y la descarga ICS. También se comprobó la recarga sin conexión y la sincronización de una respuesta al volver a conectarse. Pasaron `npm run check` y las 19 pruebas de `npm test`.
+
+## 2026-11-24 · Piloto alojado
+
+- GitHub Pages sirve la [PWA del piloto](https://antoniomc12.github.io/bct_calvario/) desde `gh-pages`. La compilación publica una lista cerrada de recursos estáticos y configura la URL de Supabase. El manifiesto y el service worker respetan la ruta `/bct_calvario/`.
+- Una Edge Function adapta la API de Calvario a Deno y reutiliza las consultas y las reglas de autorización. PostgreSQL conserva el esquema privado. Pages envía un identificador revocable de sesión en una cabecera. Las descargas privadas requieren la misma sesión.
+- La prueba de integración genera los dos paquetes y verifica con PostgreSQL local el acceso desde Pages, el rechazo de otro origen, la autenticación y revocación de sesión y la URL de recuperación. Se comprobó la resolución de dependencias del paquete Edge con Deno.
+- El esquema privado y la función `calvario-api` están desplegados en el proyecto `vsmmpccqaywetuiyhevm`. La comprobación de salud devolvió `ready`. Los roles `anon` y `authenticated` carecen de acceso al esquema y el asesor de seguridad de Supabase no notificó incidencias.
+- Se comprobó el formulario publicado y, contra la API remota con el origen de Pages, el inicio de sesión de la cuenta ficticia de dirección, la consulta de su panel, el cierre y la revocación. Google, la entrega de correo y los trabajos programados de push requieren configuración y pruebas aparte.
+
+## 2026-11-24 · Base de datos Supabase v0.5
+
+- Se añadió PostgreSQL como opción del servidor y se conserva SQLite para desarrollo y demo. `pg` conecta al esquema privado `calvario` mediante TLS con certificado verificado. La API de Calvario conserva la autorización y Firebase sigue identificando a quienes usan Google.
+- Las escrituras relacionadas se agrupan en transacciones. PostgreSQL usa un bloqueo de transacción para coordinar escrituras como cambios de asistencia y asignación de trabajos push. La demo sigue usando las transacciones SQLite.
+- `db:setup` prepara el esquema, `db:check` prueba la conexión y `db:import` importa una copia SQLite de esquema 3 a un destino vacío. Verifica relaciones, recuentos y huellas de los PDF. Las sesiones, enlaces de uso único, suscripciones y envíos pendientes no migran.
+- Las pruebas PostgreSQL usan PGlite como dependencia de desarrollo y pasan por el cliente de red `pg`. Cubren los flujos existentes y la recuperación de una cuenta y de su PDF tras importar. Falta ejecutar la comprobación de conexión contra el proyecto real y ensayar su copia y restauración.
+- Los PDF permanecen en la base privada y consumen espacio de PostgreSQL. Moverlos a Supabase Storage requeriría trasladar los binarios y conservar el control de acceso del servidor.
+
+## 2026-11-24 · Google y Web Push v0.4
+
+- RF01–RF04 y RF41. Firebase Authentication verifica el acceso con Google. SQLite conserva el rol, el estado y el historial. Las cuentas existentes se vinculan solo tras confirmar su contraseña y seleccionar el mismo correo. Las altas nuevas completan su solicitud y pasan por aprobación. Las cuentas de baja no reciben sesión de Google.
+- RF33–RF36. Cada dispositivo opta por push desde su perfil. La migración 003 añade las identidades y una cola persistente con reintentos. El aviso se escribe junto con la cola y sigue consultable si falla el envío. El texto de pantalla bloqueada es genérico. El cierre o la caducidad de la sesión retiran la suscripción y la lectura se confirma en la bandeja. Las copias de seguridad conservan identidades, pero limpiar sesiones también retira suscripciones y trabajos en cola.
+- El SDK web de Firebase se carga desde su CDN solo cuando está configurado. El SDK Admin verifica las credenciales en servidor. `web-push` prepara el envío VAPID. Las dos integraciones son opcionales y los datos de la banda siguen en SQLite.
+- Pasaron 16 pruebas automatizadas. En Chrome, con el proveedor simulado, se comprobó la vinculación, la entrada con Google, el alta y la baja de una suscripción push y la presentación del aviso por el service worker. Quedan por activar el proveedor de Google en un proyecto real, probar el envío Web Push en dispositivos físicos y validar el flujo de vinculación con dirección.
+
+## 2026-11-23 · Correo técnico y acceso v0.3
+
+- RF01–RF04. El alta nueva por contraseña requiere confirmar su correo antes de la aprobación. La migración SQLite 002 conserva el acceso y las solicitudes de v0.2. El correo verificado acredita el buzón y la aprobación sigue siendo tarea de administración o dirección.
+- Los enlaces de confirmación y recuperación se canjean mediante una acción explícita. Los tokens se almacenan como huellas. La caducidad de prueba es de 24 horas para confirmar y 30 minutos para recuperar. La recuperación responde igual para direcciones existentes y desconocidas, invalida enlaces y sesiones, y conserva rol e historial.
+- Nodemailer es la primera dependencia de ejecución. Se usa para SMTP con TLS cuando se configura un proveedor. La demo usa archivos de buzón y las pruebas usan destinatarios ficticios. La aplicación admite un origen HTTPS configurado detrás de un proxy que entrega la cabecera `Host`. El servidor sigue escuchando en la interfaz local.
+- Pasaron 12 pruebas automatizadas. En Chrome se recorrió el alta, confirmación desde el buzón, aprobación, cambio de contraseña y revocación de la sesión anterior. El dominio real, las credenciales SMTP y la entrega con un proveedor quedan por validar en el piloto.
+- Siguiente entrega de acceso. Cerrar DP16 y conectar Google, conservando una sola membresía por persona. El envío push sigue pendiente y se mantiene separado del correo técnico.
+
+## 2026-11-23 · Primer núcleo funcional
+
+Las referencias de producto son la ERF 1.1, el manual de marca 1.1 y el brief de pantallas 1.0. Los PDF se conservan en la carpeta de documentación original. Se sigue la matriz confirmada de la ERF. Los valores de trabajo sujetos a DP sirven para desarrollo y prueba con datos ficticios.
+
+### Cobertura actual
+
+| Área | Implementación local | Pendiente de aceptación o desarrollo |
+| --- | --- | --- |
+| RF01–RF08, RF41 · Acceso | Solicitud, confirmación de correo, aprobación o rechazo, autenticación local y recuperación, sesiones y separación de roles, contactos restringidos, retirada de acceso mediante CLI local. | Entrega con SMTP real, catálogo y edición de perfiles, Google y vinculación, reglas de baja desde la app. DP01, DP02, DP12 y DP16. |
+| RF09–RF15 · Eventos | Mes y lista, ficha, creación, edición, cancelación, avisos automáticos, PDF privado, mapas y copia ICS. | Validar campos, importación ICS en los calendarios del piloto y política de documentos. DP04 y DP09. RF16 permanece como propuesta. |
+| RF17–RF24 · Asistencia | Tres estados de intención y motivo privado, lista con filtros, corrección por dirección, presencia separada, historial propio y resumen para dirección. | Validar periodos de corrección, lectores del informe y formato de exportación. DP03 y DP05. |
+| RF25–RF28 · Formaciones | Edición por administración, 1–12 columnas y hasta 240 posiciones, mover o intercambiar, advertencia de retiradas, guardado con versión, copia independiente y plantillas de posiciones. | Validar visibilidad, rango y contenido de plantillas. DP02, DP06 y DP07. |
+| RF29–RF32 · Partituras | Catálogo buscable por título, autoría y género, selección personal por instrumento y voz, lote con resultado individual, PDF privado y validación de distribución por dirección. | Reglas de sustitución y versiones, límites reales del archivo y validación de estructura completa del PDF. DP08 y DP09. |
+| RF33–RF36 · Avisos | Bandeja, publicación manual por dirección, audiencia activa, confirmación de lectura y recordatorio interno configurable. | Web Push, seguimiento agregado y política de audiencias. DP10. |
+| RF37–RF40 · PWA | Pantallas adaptables, manifiesto, recursos públicos guardados, datos recientes, partituras guardadas por cuenta, cola de intención, reintento con versión, indicador de conflicto y limpieza al cerrar sesión. | Validar límites, instalación, actualización, caducidad y almacenamiento en dispositivos reales. DP03, DP11 y DP12. |
+
+### Decisiones de desarrollo
+
+- JavaScript nativo y Node.js 24 con el módulo SQLite integrado para ejecutar el núcleo de forma reproducible. Los PDF se guardan privados en SQLite, junto con su huella y estado. El alojamiento y los proveedores siguen pendientes en DP13.
+- Los roles excluyentes aplican el mínimo de la matriz. Solo administración edita formaciones y carga partituras. Solo dirección corrige a otros, registra presencia, publica avisos y valida partituras. Los responsables se aprovisionan mediante CLI local, sin asignación de roles desde la interfaz. La baja operativa se limita a músicos.
+- Se guardan instantes UTC y se muestran en Europe/Madrid. Los cambios propios se aceptan hasta el inicio según la hora del servidor y se cierran en una cancelación. El servidor rechaza versiones en conflicto. Un reintento de la última operación aceptada recibe el mismo resultado sin escribir de nuevo. Como regla de prueba, la presencia puede registrarse desde que empieza un evento sin cancelar.
+- Los adjuntos son PDF de hasta 5 MiB. Un lote admite hasta 20 PDF y conserva el resultado por archivo. Se detectan duplicados por contenido y asignación. La distribución del archivo musical requiere validación del director.
+- El recordatorio es opcional y su formulario propone 120 minutos al activarlo. Se aplica solo a eventos sin cancelar y todavía futuros. Cambiar el inicio o la antelación recalcula la programación. La lectura requiere confirmación expresa.
+- Para la prueba local, la instantánea offline se puede abrir durante 24 horas. Incluye eventos de los últimos 30 y próximos 90 días, hasta 50 avisos de los últimos 30 días y el catálogo publicado. Se pueden guardar hasta 20 partituras por cuenta. La sesión se revisa al reconectar. Una salida sin red retira los datos de la app y revoca la sesión en servidor al recuperar conexión. Las copias exportadas quedan bajo control de quien las descargó.
+- Paleta roja y negra normalizada, neutros cálidos, escudo original, Inter funcional, Cinzel en la marca, navegación inferior móvil y lateral en escritorio. Los iconos de instalación se derivan del escudo, manteniendo proporción y colores.
+
+### Verificación
+
+- `npm run check` y `npm test` validan sintaxis y ocho recorridos de integración HTTP. Incluyen cuentas pendientes e inactivas, roles separados, privacidad de motivos y archivos, reintentos, reversión de una lista de presencia inválida, concurrencia de formación, recordatorios y lectura individual de avisos.
+- Chrome en escritorio y con tamaño de pantalla móvil. Se probaron el acceso, la consulta y el filtrado de asistentes, la asistencia en línea y en modo avión, la recarga sin red, la sincronización, el conflicto con una corrección de dirección, la lectura de avisos, el PDF en línea y guardado, la salida sin red con limpieza local, la formación y la aprobación de altas.
+- Se comprobó la integridad de una copia de la demo con miembros, eventos y PDF. La copia no incluye sesiones activas.
+
+### Siguiente fase
+
+1. Validar las DP de acceso, roles, asistencia y archivos con dirección. Mantener AM01–AM04 y RF16 en el alcance propuesto.
+2. Preparar proveedor de identidad y correo técnico, HTTPS, almacenamiento y entorno de piloto. Incorporar el envío push con una cola de trabajo y conservar la bandeja interna.
+3. Ejecutar el piloto CP01–CP14 en los dispositivos acordados, incluida la instalación en iOS y Android, el manejo de conflictos y la restauración operativa.
+
+## 2026-11-23 · Base inicial
+
+Commit `baf75c2`. «Hola mundo», servidor de desarrollo sin dependencias, README, exclusiones de Git y guía para agentes. Subido a `main`.

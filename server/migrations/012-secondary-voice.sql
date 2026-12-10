@@ -1,0 +1,1 @@
+ALTER TABLE members ADD COLUMN secondary_voice TEXT NOT NULL DEFAULT '';
