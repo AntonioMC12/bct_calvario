@@ -138,28 +138,44 @@ export function bindPollComposer(form, draft) {
   return () => ({ enabled:includePoll.checked, question:question.value, multiple:pollMode.value === 'multiple', options:readOptions() });
 }
 
+const percentFormat = new Intl.NumberFormat('es-ES',{ style:'percent', maximumFractionDigits:1 });
+
+function pollResults(options, choices, multiple, { total, counts }) {
+  const participation = total === 0 ? 'Aún no hay votos' :
+    total === 1 ? '1 persona ha votado' : total + ' personas han votado';
+  return '<section class="poll-results stack" aria-labelledby="poll-results-title">' +
+    '<div><h3 id="poll-results-title" tabindex="-1">Resultados</h3><p class="muted">' + participation + '</p>' +
+    (multiple && total ? '<p class="poll-results-note muted">Cada porcentaje se calcula sobre las personas que votaron. Se podía elegir más de una opción.</p>' : '') +
+    '</div><ul>' + options.map((option,index) => {
+      const count = counts[index];
+      const selected = choices.includes(index);
+      return '<li' + (selected ? ' class="poll-result-selected"' : '') + '><div class="poll-result-heading"><span>' + esc(option) +
+        '</span><strong>' + percentFormat.format(total ? count / total : 0) + '</strong></div>' +
+        '<progress class="poll-result-bar" aria-hidden="true" value="' + count + '" max="' + (total || 1) + '"></progress>' +
+        '<div class="poll-result-meta"><span>' + count + (count === 1 ? ' voto' : ' votos') + '</span>' +
+        (selected ? '<span class="poll-result-choice">' + esc(multiple ? 'Tu selección' : 'Tu voto') + '</span>' : '') + '</div></li>';
+    }).join('') + '</ul></section>';
+}
+
 export async function showNoticePoll(target, api, id, toast) {
   const endpoint = '/notices/' + id + '/poll';
   function draw(poll) {
     const { question, options, multiple, choices, canVote, results } = poll;
     const type = multiple ? 'checkbox' : 'radio';
     const prompt = multiple ? 'Puedes elegir varias opciones.' : 'Elige una opción.';
-    target.innerHTML = '<h2>Encuesta</h2>' + (canVote ? '<form class="stack"><fieldset class="stack"><legend>' +
-      esc(question) + '</legend><p class="muted">' + prompt + '</p>' + options.map((option,index) =>
+    target.innerHTML = '<h2 id="notice-poll-question">' + esc(question) + '</h2>' +
+      (canVote ? '<form class="stack"><fieldset class="stack" aria-labelledby="notice-poll-question">' +
+      '<p class="muted">' + prompt + '</p>' + options.map((option,index) =>
         '<label class="choice"><input type="' + type + '" name="choice" value="' + index + '"' +
         (choices.includes(index) ? ' checked' : '') + '><span>' + esc(option) + '</span></label>').join('') +
-      '</fieldset>' + errorRegion + button(choices.length ? 'Actualizar voto' : 'Votar') + '</form>' : '<p><strong>' +
-      esc(question) + '</strong></p>') + (results ? '<div class="stack notice-results" tabindex="-1"><h3>Resultados</h3>' +
-      '<p class="muted">' + results.total + (results.total === 1 ? ' persona ha votado' : ' personas han votado') +
-      '</p><ul>' + options.map((option,index) => '<li><span>' + esc(option) + '</span><strong>' +
-        results.counts[index] + (results.counts[index] === 1 ? ' voto' : ' votos') + '</strong></li>').join('') +
-      '</ul></div>' : '');
+      '</fieldset>' + errorRegion + button(choices.length ? 'Actualizar voto' : 'Votar') + '</form>' : '') +
+      (results ? pollResults(options,choices,multiple,results) : '');
     const form = target.querySelector('form');
     if (form) bindForm(form, async () => {
       const selected = Array.from(form.querySelectorAll('input:checked'),input => Number(input.value));
       if (!selected.length) throw new Error('Elige al menos una opción para votar.');
       draw(await api(endpoint,'PUT',{ choices:selected }));
-      target.querySelector('.notice-results').focus({ preventScroll:true });
+      target.querySelector('#poll-results-title').focus();
       toast('Voto guardado');
     });
   }
