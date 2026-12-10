@@ -1,5 +1,11 @@
 # Seguimiento del desarrollo
 
+## 2026-12-10 · Instalación móvil y notificaciones en Inicio
+
+- RF37–RF40. Inicio muestra una guía de instalación una vez por pestaña en navegadores móviles, con pasos para iPhone, iPad y Android. Usa el diálogo nativo de instalación si el navegador lo ofrece. La guía se omite al abrir la app en modo independiente. Caché PWA v50.
+- RF33–RF36. En la app móvil instalada, Inicio permite solicitar el permiso y registrar el dispositivo con el flujo Web Push de Perfil. El botón aparece si el servidor admite Web Push y todavía se puede activar en ese dispositivo.
+- Pasaron `npm run check` y las 41 pruebas de `npm test`. Se comprobó la guía en WebKit y Chromium con emulación móvil y la activación y desactivación contra la API local con las interfaces de instalación y notificaciones simuladas. Queda por verificar el permiso del sistema y la recepción de un aviso en dispositivos físicos.
+
 ## 2026-12-06 · Ocultar controles de la partitura
 
 - RF29–RF32. En pantalla completa, el botón de la esquina superior izquierda permite alternar la visibilidad de los controles. Conserva la página y el zoom. Caché PWA v49.

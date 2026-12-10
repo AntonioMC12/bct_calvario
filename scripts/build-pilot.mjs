@@ -27,7 +27,7 @@ await Promise.all([
   mkdir(join(shared,'server'),{ recursive:true }),
   mkdir(join(shared,'src'),{ recursive:true }),
 ]);
-const src = ['access.js','connection.js','events.js','google.js','main.js','management.js','material.js','part-options.js','parts.js','push.js',
+const src = ['access.js','connection.js','events.js','google.js','install.js','main.js','management.js','material.js','part-options.js','parts.js','push.js',
   'repertoire.js','recordings.js','pdf-viewer.js','report.js','roles.js','storage.js','styles.css','theme.js','time.js','ui.js'];
 const assets = ['escudo.png','escudo_calvario_vector.svg','icon-192.png','icon-512.png','google-g.png','login-hero.jpg','inter.woff2','cinzel.woff2',
   'plus-jakarta-sans.woff2','inter-LICENSE.txt','cinzel-LICENSE.txt','plus-jakarta-sans-LICENSE.txt'];
