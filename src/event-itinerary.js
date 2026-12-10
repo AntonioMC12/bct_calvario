@@ -28,12 +28,32 @@ const streetMap = {
   },
 };
 
+const nuevaCarteya = {
+  ilustrado:{
+    ...streetMap.ilustrado,
+    ocultarEnAereo:streetMap.ilustrado.layers.map(layer => layer.id),
+  },
+  aereo:{
+    inicial:false,
+    ortofoto:{
+      type:'raster',
+      tiles:['https://tms-pnoa-ma.idee.es/1.0.0/pnoa-ma/{z}/{x}/{y}.jpeg'],
+      scheme:'tms',
+      tileSize:256,
+      maxzoom:19,
+    },
+    creditos:[{ nombre:'PNOA © IGN-CNIG · CC BY 4.0',url:'https://pnoa.ign.es/pnoa-imagen/visualizadores-y-servicios-web' }],
+  },
+};
+
 export async function showEventItinerary(container,itinerary) {
   try {
     await import('./visor-itinerario/index.js');
     if (!container.isConnected) return;
     const viewer = document.createElement('visor-itinerario');
-    viewer.configMapa = streetMap;
+    const inNuevaCarteya = itinerary.trazado.coordinates.every(([lon,lat]) =>
+      lon >= -4.479 && lon <= -4.455 && lat >= 37.577 && lat <= 37.596);
+    viewer.configMapa = inNuevaCarteya ? nuevaCarteya : streetMap;
     viewer.tema = { acento:'#ff7b83',realce:'#ffe1e3',fondo:'#202733' };
     viewer.trazado = itinerary.trazado;
     viewer.etapas = itinerary.etapas;
