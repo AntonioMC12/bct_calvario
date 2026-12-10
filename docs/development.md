@@ -4,7 +4,8 @@
 
 - RF25–RF32. Dirección y repertorio pueden enviar una partitura publicada a la cola. El conversor externo ejecuta Audiveris y MuseScore y guarda un borrador por versión del PDF. El editor puede escuchar, descargar MusicXML, sustituir el audio, aprobar o retirar la pista. Los músicos acceden según las reglas de instrumento y voz del PDF y pueden ajustar la velocidad.
 - Las conversiones se ejecutan fuera de la API. El proceso solo atiende una tarea a la vez y recupera las tareas abandonadas al vencer su reserva. SQLite v16, PostgreSQL v14 y caché PWA v59. La configuración y el comando del proceso están en el README.
-- Pasaron `npm run check`, 45 pruebas generales y 37 con PostgreSQL. Con un PDF musical ficticio se verificó la conversión real a MusicXML y MP3, el comando de procesamiento de una tarea y el recorrido en Chromium desde Repertorio hasta la reproducción como músico. Queda pendiente instalar y configurar el proceso del piloto, aplicar PostgreSQL v14 y desplegar.
+- Pasaron `npm run check`, 45 pruebas generales y 37 con PostgreSQL. Con un PDF musical ficticio se verificó la conversión real a MusicXML y MP3, el comando de procesamiento de una tarea y el recorrido en Chromium desde Repertorio hasta la reproducción como músico.
+- Publicado en GitHub Pages (`9a3deb8`) y Supabase. Se respaldaron los datos, se verificó el esquema privado v14 y se comprobó la API. El recorrido con las herramientas reales se repitió en la web publicada usando una base aislada. Para procesar solicitudes reales queda pendiente ejecutar el conversor en un equipo o servidor con conexión privada a Supabase. [Despliegue de Pages](https://github.com/AntonioMC12/bct_calvario/actions/runs/48614720015)
 
 ## 2026-12-10 · Resultados visuales de las encuestas
 
