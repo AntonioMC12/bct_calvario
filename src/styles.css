@@ -248,12 +248,19 @@ a.row:hover { background: var(--paper); }
 :is(.calendar-view,.inbox-view,.catalog-panel) > .segments {
   display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); width: 100%; max-width: none;
 }
+.calendar-view > .segments { grid-template-columns: minmax(0,1fr) minmax(0,1fr) minmax(max-content,1.65fr); }
+.calendar-view > .segments button { white-space: nowrap; }
 :is(.calendar-view,.inbox-view,.catalog-panel) > .segments button { min-width: 0; text-align: center; }
 :is(.calendar-view,.inbox-view) > .page-head .button.primary { min-height: 48px; gap: .55rem; border-radius: 12px; }
 .calendar-head, .month-controls { display: flex; align-items: center; gap: .32rem; justify-content: space-between; }
 .calendar-head { flex-wrap: wrap; }
 .month-controls { flex: 1; }
 .month-controls h2 { font-size: clamp(1rem, .94rem + .48vw, 1.3rem); text-align: center; }
+.holy-week-card { display: grid; gap: .55rem; }
+.holy-week-dates { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: .75rem; margin: 0; text-align: center; }
+.holy-week-dates > div { display: grid; align-content: space-between; gap: .2rem; }
+.holy-week-dates dt { color: var(--stone); font-size: .79rem; }
+.holy-week-dates dd { color: var(--ink); font-size: .95rem; font-weight: 650; }
 .calendar-head #today { min-width: 48px; justify-content: center; padding-inline: .62rem; border-radius: 2rem; }
 .month-controls button, .day {
   min-width: 0; min-height: 44px; background: transparent; border: 0; border-radius: 12px; display: grid; place-items: center;
@@ -747,6 +754,7 @@ dialog .actions { justify-content: flex-end; }
   .calendar-card:has(.month-grid), .calendar-view:has(.month-grid) > .segments,
   #view .calendar-view:has(.month-grid) > .page-head:first-child { margin-inline: -.75rem; }
   .calendar-view:has(.month-grid) > .segments { width: auto; }
+  .calendar-view > .segments button { padding-inline: .35rem; gap: .25rem; }
   .month-controls h2 { font-size: .96rem; }
   .section-head h2 { font-size: 1.08rem; }
   .activity-top { flex-wrap: wrap; }
