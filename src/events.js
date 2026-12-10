@@ -2,6 +2,7 @@ import { area, attendanceBadge, back, bindForm, button, dateOnly, dayKey, displa
   header, icon, instrument, intention, normalize, options, otherIntention, pill, presence, row, sectionTitle, segment, timeRange } from './ui.js';
 import { canManage, canManageEvents, canTakeAttendance } from './roles.js';
 import { bindRecordings, recordingControls } from './recordings.js';
+import { showEventItinerary } from './event-itinerary.js';
 
 const today = () => dayKey(new Date());
 let selected = today();
@@ -136,6 +137,10 @@ export async function eventPage(content, ctx, id, action) {
   const responses = (counts.yes ?? 0) + ' asistirán · ' + (counts.no ?? 0) + ' no asistirán · ' + (counts.unset ?? 0) + ' sin confirmar';
   const canEdit = !state.offline && canManageEvents(state.member.role) && !event.cancelled;
   const repertoire = detail?.repertoire ?? [];
+  const itinerary = detail?.itinerary;
+  const itineraryPanel = itinerary ? '<section class="card stack event-itinerary" aria-labelledby="event-itinerary-heading">' +
+    '<h2 id="event-itinerary-heading">' + icon('map') + 'Itinerario de la procesión</h2><div data-itinerary-viewer>' +
+    '<p class="muted" role="status">Cargando el itinerario…</p></div></section>' : '';
   const rollAction = !rollManager(state) || event.cancelled || !event.roll_call ? '' : open ?
     '<div class="event-roll-status">' + icon('clock') + '<div><strong>Pasar lista</strong>' +
     '<p>Se abre a las <time datetime="' + esc(event.starts) + '">' + displayHour(event.starts) + '</time></p></div></div>' :
@@ -177,7 +182,7 @@ export async function eventPage(content, ctx, id, action) {
     row('Asistentes',responses,href + '/asistentes','users') +
     (manager(state) ? row('Corregir intención','Revisar respuestas y motivos',href + '/corregir','perfil') +
       row('Formación','Editar posiciones y plantillas',href + '/formacion','grid') : '') +
-    '</div>' : '') + '</div>' + (detail ? '<div class="stack">' + (repertoire.length ?
+    '</div>' : '') + '</div>' + itineraryPanel + (detail ? '<div class="stack">' + (repertoire.length ?
       '<section class="card stack"><h2>Repertorio del evento</h2><ol class="event-repertoire">' +
       repertoire.map(work => '<li><div class="stack"><h3>' + esc(work.title) + '</h3>' +
         recordingControls(work,state.offline) + '</div></li>').join('') + '</ol></section>' : '') +
@@ -186,6 +191,7 @@ export async function eventPage(content, ctx, id, action) {
       '<p class="muted">Sin documentos adjuntos.</p>') +
     '</section></div>' : '') + '</div></div>';
   bindRecordings(content,ctx);
+  if (itinerary) void showEventItinerary(content.querySelector('[data-itinerary-viewer]'),itinerary);
   content.querySelector('#discard')?.addEventListener('click', () => {
     ctx.setPending(id,null);
     ctx.render();
