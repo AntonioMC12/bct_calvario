@@ -25,8 +25,11 @@ test('Pages solo publica recursos estáticos y la API Edge conserva la autorizac
     });
     assert.deepEqual((await readdir(join(target,'pages'))).sort(),
       ['.nojekyll','index.html','manifest.webmanifest','public','src','sw.js']);
-    assert.match(await readFile(join(target,'pages','index.html'),'utf8'),/src="\.\/src\/main\.js"/);
-    assert.match(await readFile(join(target,'pages','index.html'),'utf8'),/connect-src [^"]+vsmmpccqaywetuiyhevm\.supabase\.co/);
+    const pageHtml = await readFile(join(target,'pages','index.html'),'utf8');
+    assert.match(pageHtml,/src="\.\/src\/main\.js"/);
+    assert.match(pageHtml,/connect-src [^"]+vsmmpccqaywetuiyhevm\.supabase\.co/);
+    assert.match(pageHtml,/img-src [^;"]+https:\/\/tms-pnoa-ma\.idee\.es/);
+    assert.match(pageHtml,/connect-src [^;"]+https:\/\/tms-pnoa-ma\.idee\.es/);
     for (const resource of ['pdf.min.mjs','pdf.worker.min.mjs','LICENSE','standard_fonts/LiberationSans-Regular.ttf','wasm/openjpeg.wasm']) {
       assert.ok((await readFile(join(target,'pages','public','pdfjs',resource))).length > 0);
     }

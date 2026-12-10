@@ -1,5 +1,10 @@
 # Seguimiento del desarrollo
 
+## 2026-12-10 · Fondo aéreo en Nueva Carteya
+
+- RF09–RF15. El visor ofrece los fondos Aéreo e Ilustrado si el trazado queda dentro del casco urbano de Nueva Carteya. Abre con el callejero y carga las teselas de PNOA Máxima Actualidad al elegir Aéreo. La ortofoto se solicita directamente al servicio oficial con créditos visibles. La detección usa las coordenadas del GeoJSON y se aplica a los itinerarios ya guardados. Caché PWA v52.
+- Pasaron `npm run check` y las 42 pruebas generales. En Chromium a 390 px se comprobó la alternancia de fondos, la recepción de las teselas y los créditos con el trazado de la Borriquita. El despliegue del cliente queda pendiente.
+
 ## 2026-12-10 · Itinerarios de procesiones
 
 - RF09–RF15. El formulario de Procesión permite adjuntar, sustituir o retirar un GeoJSON con un trazado y etapas opcionales. La escritura comparte la transacción y el control de versión del evento. El itinerario se consulta desde la ficha con los mismos permisos que la convocatoria. Cambiar el tipo oculta el itinerario y conserva el archivo por si el evento vuelve a ser una procesión.

@@ -23,8 +23,8 @@ const htmlMapa = `
       <div class="map-shade" aria-hidden="true"></div>
       <div class="map-caption">${icono('capas')} <span>Mapa 3D</span></div>
       <div class="basemap-switch" role="group" aria-label="Estilo del mapa" hidden>
-        <button type="button" aria-pressed="true" data-fondo="aereo" disabled></button>
-        <button type="button" aria-pressed="false" data-fondo="ilustrado" disabled></button>
+        <button type="button" data-fondo="aereo" disabled></button>
+        <button type="button" data-fondo="ilustrado" disabled></button>
       </div>
       <div class="map-error" role="status">Cargando el mapa…</div>
       <div class="map-tools">
@@ -184,7 +184,7 @@ export class VisorItinerario extends HTMLElement {
     const aereo = this.#config.aereo;
     const ilustrado = this.#config.ilustrado;
     const creditos = q('.map-credits');
-    let estilo = Boolean(aereo);
+    let estilo = Boolean(aereo && aereo.inicial !== false);
     pantalla.classList.toggle('map-aerial', estilo);
     if (this.#config.leyenda) q('.map-legend span').textContent = this.#config.leyenda;
     mostrarCreditos(creditos, (estilo ? aereo : ilustrado)?.creditos);
@@ -192,6 +192,7 @@ export class VisorItinerario extends HTMLElement {
     for (const control of listaFondos.children) {
       const esAereo = control.dataset.fondo === 'aereo';
       control.textContent = esAereo ? aereo?.etiqueta ?? 'Aéreo' : ilustrado?.etiqueta ?? 'Ilustrado';
+      control.setAttribute('aria-pressed',String(estilo === esAereo));
       control.addEventListener('click', () => {
         estilo = esAereo;
         this.#escena.fondo(estilo);
@@ -232,7 +233,7 @@ export class VisorItinerario extends HTMLElement {
       }
       try {
         this.#escena = montarEscena(q('.map-surface'), {
-          config: this.#config, ruta: this.#ruta, tema: this.#tema,
+          config: this.#config, ruta: this.#ruta, tema: this.#tema, aereoInicial: estilo,
           seleccionar: index => this.#seleccionar(index),
           alCargar: () => {
             this.#cargado = true;

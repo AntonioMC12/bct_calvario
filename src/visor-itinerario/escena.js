@@ -24,10 +24,10 @@ function crearPin(marca, seleccionar) {
   return new Marker({ element: boton, anchor: 'center' }).setLngLat(marca.coord);
 }
 
-export function montarEscena(contenedor, { config, ruta, tema, seleccionar, alCargar, alError }) {
+export function montarEscena(contenedor, { config, ruta, tema, aereoInicial, seleccionar, alCargar, alError }) {
   const movimientoReducido = matchMedia('(prefers-reduced-motion: reduce)');
   const { bearing = 54, pitch = 55, zoomMax = 19, limites } = config;
-  let aereo = Boolean(config.aereo);
+  let aereo = aereoInicial;
   let en3D = true;
   let listo = false;
   let seguimiento = true;
