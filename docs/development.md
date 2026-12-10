@@ -3,7 +3,7 @@
 ## 2026-12-10 · Semana Santa en Calendario
 
 - RF09–RF15. El selector Mes, Lista y Semana Santa abre inicialmente la edición en curso o la próxima. La vista agrupa por día las procesiones vigentes desde el Domingo de Ramos hasta el Domingo de Resurrección, ambos incluidos según la hora de Madrid. Las flechas permiten cambiar de año y cada tarjeta abre la convocatoria. Se usan los eventos visibles para la cuenta y, sin conexión, los guardados por la app. Caché PWA v54.
-- Pasaron `npm run check` y las 43 pruebas generales. En Chromium a 320 px se verificaron los límites en hora de Madrid, la agrupación, el acceso a la convocatoria, el cambio de año y las vistas Mes y Lista. El despliegue del cliente queda pendiente.
+- Pasaron `npm run check` y las 43 pruebas generales. Publicado en GitHub Pages (`3112569`). En Chromium a 320 px se verificaron en la web publicada, con datos de prueba aislados, los límites en hora de Madrid, la agrupación, el acceso a la convocatoria, el cambio de año y las vistas Mes y Lista. [Despliegue de Pages](https://github.com/AntonioMC12/bct_calvario/actions/runs/48588175530)
 
 ## 2026-12-10 · Apertura y colores del visor de itinerarios
 
