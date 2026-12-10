@@ -10,7 +10,8 @@ import { materialPage, myMaterialPage } from './material.js';
 import { catalogPage } from './part-options.js';
 import { access, mailRoutes } from './access.js';
 import { bindGoogle, googleButton } from './google.js';
-import { clearPush, pushSettings } from './push.js';
+import { clearPush, offerPush, pushSettings } from './push.js';
+import { installedApp, mobileDevice, updateInstallGuide } from './install.js';
 import { backend, captureSession, clearSession, hosted, openPrivateLink, suspendSession } from './connection.js';
 import { canManage } from './roles.js';
 
@@ -286,6 +287,13 @@ function home(data) {
 
 function bindHome(content) {
   content.innerHTML = home(state.data);
+  if (mobileDevice && installedApp()) {
+    const notifications = document.createElement('div');
+    notifications.className = 'home-notifications';
+    notifications.hidden = true;
+    content.querySelector('.home-intro').after(notifications);
+    offerPush(notifications,context).catch(() => {});
+  }
   const form = content.querySelector('.quick-attendance');
   if (!form) return;
   const id = form.dataset.rehearsal;
@@ -467,10 +475,12 @@ async function render() {
   const [rawRoute, id, action] = location.hash.replace(/^#\/?/,'').split('/');
   const route = rawRoute || 'inicio';
   if (mailRoutes.includes(route) || state.member?.status !== 'active' || !state.data) {
+    updateInstallGuide(false);
     lastPage = undefined;
     access(shell, { state, api, bootstrap, toast, logout, signIn }, route, id);
     return;
   }
+  if (route !== 'inicio') updateInstallGuide(false);
   const active = route === 'gestion' ? 'perfil' : route;
   const pageLabel = route === 'gestion' ? 'Gestión' : destinations.find(([key]) => key === route)?.[1] ?? 'Calvario';
   const nav = destinations.map(([key,label]) => '<a href="#/' + key + '" ' +
@@ -524,6 +534,7 @@ async function render() {
     const heading = content.querySelector('h1');
     document.title = (heading ? heading.textContent + ' · ' : '') + 'Calvario';
     heading?.focus({ preventScroll: true });
+    if (route === 'inicio') updateInstallGuide(true);
   }
 }
 
