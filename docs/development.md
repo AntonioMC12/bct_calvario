@@ -1,5 +1,15 @@
 # Seguimiento del desarrollo
 
+## 2026-12-10 · Resultados visuales de las encuestas
+
+- RF33–RF36. Los resultados incluyen una barra, el porcentaje de participantes y el recuento por opción. Las respuestas propias se identifican con texto. En selección múltiple, el porcentaje de cada opción se calcula sobre el total de personas que votaron.
+- Caché PWA v58. Pasaron `npm run check` y las 44 pruebas generales. Chromium y WebKit verificaron los estados sin votos, con respuesta única y múltiple, el cambio de voto, el tema oscuro y la lectura de resultados en móvil. Pendiente de publicación junto con los ajustes de procesiones.
+
+## 2026-12-10 · Orden del itinerario en la ficha de procesión
+
+- RF09–RF15. Cuando hay itinerario, la ficha muestra los datos de la convocatoria, Mi asistencia y el visor. El mapa de ubicación pasa a un bloque inferior. Las fichas sin recorrido mantienen su orden habitual.
+- Pasaron `npm run check` y las 44 pruebas generales. Chromium verificó el orden a 320, 390 y 1200 px, el acceso a responder asistencia y la apertura de fichas sin itinerario o sin ubicación desde Calendario. El ajuste forma parte de la caché PWA v58.
+
 ## 2026-12-10 · Tarjetas de Material y avisos con encuestas
 
 - Material. El nombre tiene hasta dos líneas visibles y el botón Ver ficha ocupa la misma columna en todas las tarjetas. El detalle conserva el nombre completo.
@@ -7,6 +17,11 @@
 - Los avisos aceptan toda la banda o una combinación de instrumentos y cuentas concretas. Si el aviso se vincula a una convocatoria restringida, sus convocados son la selección inicial. Una selección explícita define los destinatarios del aviso. La bandeja y Web Push usan el mismo conjunto de cuentas activas, sin duplicados. Quien publica ve el aviso en Todos aunque quede fuera del envío.
 - Cada aviso admite una encuesta de respuesta única o múltiple con 2 a 10 opciones. Los destinatarios pueden cambiar su voto y ver los recuentos después de responder. Quien publica puede consultar el recuento desde el principio. La confirmación de lectura sigue siendo independiente.
 - SQLite v15, PostgreSQL v13 y caché PWA v56. Pasaron `npm run check`, 44 pruebas generales y 36 con PostgreSQL. Chromium y WebKit verificaron la alineación de Material a 320, 390 y 1100 px y el flujo de publicación, formato, destinatarios, ambos tipos de voto y lectura. Publicado en GitHub Pages (fb7e696) y Supabase. Se respaldó la base de datos, se verificó el esquema privado v13 y la API respondió al control de salud. La web publicada superó el recorrido de Material y Avisos en Chromium con una API aislada y datos ficticios. [Despliegue de Pages](https://github.com/AntonioMC12/bct_calvario/actions/runs/48594456797)
+
+## 2026-12-10 · Tamaño del mapa de ubicación de la convocatoria
+
+- RF09–RF15. El mapa de Google se muestra en un marco propio. El borde queda fuera del área de dibujo, que conserva al menos 200 px de altura en móvil. El ajuste forma parte de la caché PWA v58.
+- En la revisión inicial pasaron `npm run check` y las 43 pruebas generales. Con la dirección de la parroquia de Nueva Carteya, Chromium y WebKit mostraron el mapa completo a 320 px y al pasar a horizontal. El recorte de la captura original fue intermitente.
 
 ## 2026-12-10 · Semana Santa en Calendario
 

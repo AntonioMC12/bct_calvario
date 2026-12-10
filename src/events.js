@@ -177,14 +177,30 @@ export async function eventPage(content, ctx, id, action) {
   const responses = (counts.yes ?? 0) + ' asistirán · ' + (counts.no ?? 0) + ' no asistirán · ' + (counts.unset ?? 0) + ' sin confirmar';
   const canEdit = !state.offline && canManageEvents(state.member.role) && !event.cancelled;
   const repertoire = detail?.repertoire ?? [];
-  const itinerary = detail?.itinerary;
-  const itineraryPanel = itinerary ? '<section class="card stack event-itinerary" aria-labelledby="event-itinerary-heading">' +
+  const itinerary = event.type === 'Procesión' ? detail?.itinerary : null;
+  const itineraryPanel = itinerary ? '<section class="stack event-itinerary" aria-labelledby="event-itinerary-heading">' +
     '<h2 id="event-itinerary-heading">' + icon('map') + 'Itinerario de la procesión</h2><div data-itinerary-viewer>' +
     '<p class="muted" role="status">Cargando el itinerario…</p></div></section>' : '';
+  const mapPanel = !map ? '' : state.offline ? '<p class="muted">El mapa necesita conexión.</p>' :
+    '<div class="event-map"><iframe title="Mapa de ' + esc(places) + '" width="400" height="230" ' +
+    'loading="lazy" referrerpolicy="no-referrer" src="https://www.google.com/maps?q=' + map +
+    '&amp;output=embed&amp;hl=es"></iframe></div>';
   const rollAction = !rollManager(state) || event.cancelled || !event.roll_call ? '' : open ?
     '<div class="event-roll-status">' + icon('clock') + '<div><strong>Pasar lista</strong>' +
     '<p>Se abre a las <time datetime="' + esc(event.starts) + '">' + displayHour(event.starts) + '</time></p></div></div>' :
     '<a class="button primary" href="' + href + '/pasar-lista">' + icon('clipboard') + 'Pasar lista</a>';
+  const attendancePanel = '<section class="card stack event-attendance"><div class="event-labels"><h2>' +
+    icon('clipboard') + 'Mi asistencia</h2>' +
+    attendanceBadge(event.intention) + '</div>' +
+    (pending ? '<div class="callout queue"><strong>' + (pending.error ? 'Cambio sin enviar' : 'Pendiente de envío') +
+      '</strong><p>Tu selección local: ' + intention[pending.value] + '</p>' +
+      (pending.error ? '<p>' + esc(pending.error) + '</p>' : '') +
+      button('Retirar cambio local','secondary','id="discard"') + '</div>' : '') +
+    (event.reason ? '<p class="muted pre">Motivo privado: ' + esc(event.reason) + '</p>' : '') +
+    '<p class="event-description muted">' + icon('clock') + (event.invited === 0 ? 'No estás convocado a este evento.' : open ? 'Puedes responder hasta el inicio del evento.' :
+      'Las respuestas están cerradas para este evento.') + '</p>' +
+    (open && event.invited !== 0 ? '<a class="button primary event-action" href="' + href + '/responder"><span>' + icon('clipboard') +
+      'Responder asistencia</span>' + icon('arrow') + '</a>' : '') + '</section>';
   content.innerHTML = '<div class="event-view">' + prev + '<div class="event-layout">' +
     '<section class="card stack event-overview">' + header(event.title, '', '', event.type) +
     (canEdit || rollAction ? '<div class="event-management" role="group" aria-label="Gestión del evento">' + rollAction +
@@ -198,31 +214,18 @@ export async function eventPage(content, ctx, id, action) {
       (event.location && event.town ? '<p class="muted">' + esc(event.town) + '</p>' : '') + '</div></div>' : '') +
     (event.meeting ? '<div class="info-line"><span class="tile">' + icon('compass') + '</span><div><strong>Punto de encuentro</strong>' +
       '<p class="muted pre">' + esc(event.meeting) + '</p></div></div>' : '') + '</div>' +
-    (map && !state.offline ? '<iframe class="event-map" title="Mapa de ' + esc(places) + '" loading="lazy" referrerpolicy="no-referrer" ' +
-      'src="https://www.google.com/maps?q=' + map + '&amp;output=embed&amp;hl=es"></iframe>' : '') +
-    (map && state.offline ? '<p class="muted">El mapa necesita conexión.</p>' : '') +
+    (itinerary ? attendancePanel + itineraryPanel : mapPanel) +
     (map || detail ? '<div class="event-location-actions">' +
       (map ? '<a class="button primary" target="_blank" rel="noopener noreferrer" href="https://www.google.com/maps/search/?api=1&amp;query=' +
         map + '">' + icon('compass') + 'Abrir en mapas</a>' : '') +
       (detail ? '<a class="button quiet" href="/api/events/' + id + '/calendar">' + icon('calendario') + 'Exportar .ics</a>' : '') + '</div>' : '') +
     (detail ? '<p class="event-description muted">La exportación crea una copia. Consulta aquí los cambios posteriores.</p>' : '') +
-    '</section><div class="stack event-side"><section class="card stack event-attendance"><div class="event-labels"><h2>' +
-    icon('clipboard') + 'Mi asistencia</h2>' +
-    attendanceBadge(event.intention) + '</div>' +
-    (pending ? '<div class="callout queue"><strong>' + (pending.error ? 'Cambio sin enviar' : 'Pendiente de envío') +
-      '</strong><p>Tu selección local: ' + intention[pending.value] + '</p>' +
-      (pending.error ? '<p>' + esc(pending.error) + '</p>' : '') +
-      button('Retirar cambio local','secondary','id="discard"') + '</div>' : '') +
-    (event.reason ? '<p class="muted pre">Motivo privado: ' + esc(event.reason) + '</p>' : '') +
-    '<p class="event-description muted">' + icon('clock') + (event.invited === 0 ? 'No estás convocado a este evento.' : open ? 'Puedes responder hasta el inicio del evento.' :
-      'Las respuestas están cerradas para este evento.') + '</p>' +
-    (open && event.invited !== 0 ? '<a class="button primary event-action" href="' + href + '/responder"><span>' + icon('clipboard') +
-      'Responder asistencia</span>' + icon('arrow') + '</a>' : '') +
-    '</section>' + (detail ? '<div class="row-list event-links">' +
+    '</section><div class="stack event-side">' + (itinerary ? '' : attendancePanel) +
+    (detail ? '<div class="row-list event-links">' +
     row('Asistentes',responses,href + '/asistentes','users') +
     (manager(state) ? row('Corregir intención','Revisar respuestas y motivos',href + '/corregir','perfil') +
       row('Formación','Editar posiciones y plantillas',href + '/formacion','grid') : '') +
-    '</div>' : '') + '</div>' + itineraryPanel + (detail ? '<div class="stack">' + (repertoire.length ?
+    '</div>' : '') + '</div>' + (itinerary ? mapPanel : '') + (detail ? '<div class="stack">' + (repertoire.length ?
       '<section class="card stack"><h2>Repertorio del evento</h2><ol class="event-repertoire">' +
       repertoire.map(work => '<li><div class="stack"><h3>' + esc(work.title) + '</h3>' +
         recordingControls(work,state.offline) + '</div></li>').join('') + '</ol></section>' : '') +
