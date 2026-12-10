@@ -45,7 +45,7 @@ export function backend(path, options = {}) {
 
 export async function openPrivateLink(anchor) {
   const path = anchor.getAttribute('href').slice(4);
-  const pdf = path.startsWith('/files/');
+  const pdf = /^\/files\/[\w-]+$/.test(path);
   const viewer = pdf ? window.open('about:blank','_blank') : null;
   if (viewer) viewer.opener = null;
   let url;
