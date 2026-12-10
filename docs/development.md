@@ -5,6 +5,7 @@
 - RF37–RF40. Inicio muestra una guía de instalación una vez por pestaña en navegadores móviles, con pasos para iPhone, iPad y Android. Usa el diálogo nativo de instalación si el navegador lo ofrece. La guía se omite al abrir la app en modo independiente. Caché PWA v50.
 - RF33–RF36. En la app móvil instalada, Inicio permite solicitar el permiso y registrar el dispositivo con el flujo Web Push de Perfil. El botón aparece si el servidor admite Web Push y todavía se puede activar en ese dispositivo.
 - Pasaron `npm run check` y las 41 pruebas de `npm test`. Se comprobó la guía en WebKit y Chromium con emulación móvil y la activación y desactivación contra la API local con las interfaces de instalación y notificaciones simuladas. Queda por verificar el permiso del sistema y la recepción de un aviso en dispositivos físicos.
+- Publicado en GitHub Pages (`1145b2f`). La API del piloto anuncia Web Push habilitado con claves VAPID de producción. El trabajo `calvario-push-and-reminders` llama a `/jobs` cada minuto mediante `pg_cron` y la extensión `http`. La credencial de la llamada se guarda en Vault como `calvario_web_push_job_secret` y se comparte con la función mediante el secreto `CALVARIO_JOB_SECRET`. La llamada de comprobación devolvió HTTP 204.
 
 ## 2026-12-06 · Ocultar controles de la partitura
 
