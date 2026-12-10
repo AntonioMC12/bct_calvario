@@ -65,7 +65,7 @@ export function estiloMapa(config, aereo, tramos, tema) {
   layers.push(
     { ...defRuta, id: capasRuta[0],
       paint: { 'line-color': tema.acento, 'line-width': 21, 'line-opacity': 0.39, 'line-blur': 10 } },
-    { ...defRuta, id: capasRuta[1], paint: { 'line-color': '#211b22', 'line-width': 8 } },
+    { ...defRuta, id: capasRuta[1], paint: { 'line-color': tema.borde, 'line-width': 8 } },
     { ...defRuta, id: capasRuta[2], paint: { 'line-color': tema.acento, 'line-width': 4.5 } },
     { ...defRuta, id: rutaActiva, filter: ['==', ['get', 'index'], -2],
       paint: { 'line-color': tema.realce, 'line-width': 5.5 } },
