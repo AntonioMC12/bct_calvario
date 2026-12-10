@@ -12,9 +12,11 @@ const types = {
   mjs:'text/javascript; charset=utf-8', pfb:'application/octet-stream', ttf:'font/ttf', bcmap:'application/octet-stream', wasm:'application/wasm',
   html: 'text/html; charset=utf-8', js: 'text/javascript; charset=utf-8',
   css: 'text/css; charset=utf-8', png: 'image/png', jpg: 'image/jpeg', woff2: 'font/woff2', svg: 'image/svg+xml',
-  webmanifest: 'application/manifest+json',
+  webmanifest: 'application/manifest+json', txt:'text/plain; charset=utf-8',
 };
-const assetRoute = /^\/(?:src\/[\w-]+\.(?:js|css)|public\/[\w-]+\.(?:png|jpg|woff2|svg)|sw\.js|manifest\.webmanifest)$/;
+const assetRoute = /^\/(?:src\/(?:visor-itinerario\/)?[\w-]+\.(?:js|css)|public\/[\w-]+\.(?:png|jpg|woff2|svg)|sw\.js|manifest\.webmanifest)$/;
+const mapAssetRoute = /^\/public\/maplibre\/(maplibre-gl(?:-worker|-shared)?\.mjs|maplibre-gl\.css|LICENSE\.txt)$/;
+const mapOrigin = 'https://tiles.openfreemap.org';
 
 function configuredOrigin(value) {
   if (!value) return null;
@@ -35,8 +37,8 @@ export function createAppServer(database, { sendMail = createMail(), accountCloc
   const googleSources = authDomain
     ? "script-src 'self' 'wasm-unsafe-eval' https://www.gstatic.com https://apis.google.com; " +
       "frame-src https://www.google.com/maps https://" + authDomain + " https://apis.google.com https://accounts.google.com; " +
-      "connect-src 'self' https://identitytoolkit.googleapis.com https://securetoken.googleapis.com https://" + authDomain + "; "
-    : "script-src 'self' 'wasm-unsafe-eval'; frame-src https://www.google.com/maps; ";
+      "connect-src 'self' https://identitytoolkit.googleapis.com https://securetoken.googleapis.com https://" + authDomain + " " + mapOrigin + "; "
+    : "script-src 'self' 'wasm-unsafe-eval'; frame-src https://www.google.com/maps; connect-src 'self' " + mapOrigin + "; ";
   return createServer(async (request, response) => {
     const host = request.headers.host?.toLowerCase() ?? '';
     if (external ? host !== external.host : !/^(localhost|127\.0\.0\.1)(?::\d+)?$/.test(host)) {
@@ -61,10 +63,14 @@ export function createAppServer(database, { sendMail = createMail(), accountCloc
       return response.writeHead(405, { Allow: 'GET, HEAD' }).end();
     }
     const pdfAsset = /^\/public\/pdfjs\/(?:pdf(?:\.worker)?\.min\.mjs|standard_fonts\/[A-Za-z0-9_-]+\.(?:pfb|ttf)|cmaps\/[A-Za-z0-9_-]+\.bcmap|wasm\/(?:[a-z0-9_]+\.wasm|openjpeg_nowasm_fallback\.js))$/.test(pathname);
-    if (pathname !== '/' && !pdfAsset && !assetRoute.test(pathname)) return response.writeHead(404).end();
+    const mapAsset = pathname.match(mapAssetRoute)?.[1];
+    if (pathname !== '/' && !pdfAsset && !mapAsset && !assetRoute.test(pathname)) return response.writeHead(404).end();
     const path = pathname === '/' ? '/index.html' : pathname;
+    let resource = '..' + path;
+    if (pdfAsset) resource = '../node_modules/pdfjs-dist/' + path.slice('/public/pdfjs/'.length).replace(/^pdf/, 'build/pdf');
+    if (mapAsset) resource = '../node_modules/maplibre-gl/' + (mapAsset === 'LICENSE.txt' ? '' : 'dist/') + mapAsset;
     try {
-      const content = await readFile(new URL(pdfAsset ? '../node_modules/pdfjs-dist/' + path.slice('/public/pdfjs/'.length).replace(/^pdf/, 'build/pdf') : '..' + path, import.meta.url));
+      const content = await readFile(new URL(resource, import.meta.url));
       return response.writeHead(200, {
         'Content-Type': types[path.split('.').at(-1)],
         'Cache-Control': 'no-cache',

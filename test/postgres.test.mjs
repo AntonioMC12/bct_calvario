@@ -80,8 +80,10 @@ test('importa SQLite con PDF, identidad e historial y deja fuera los accesos tem
     user.run('musician','musico@example.invalid',hash,'Músico','musician',now);
     user.run('admin','admin@example.invalid',hash,'Dirección','director',now);
     source.prepare("UPDATE members SET reviewed_by = 'admin' WHERE id = 'musician'").run();
-    source.prepare("INSERT INTO events(id,title,type,starts,ends,location,town,meeting,description) VALUES ('event','Ensayo','Ensayo',?,?,'','','','')")
+    source.prepare("INSERT INTO events(id,title,type,starts,ends,location,town,meeting,description) VALUES ('event','Procesión','Procesión',?,?,'','','','')")
       .run(now,new Date(Date.now() + 3600000).toISOString());
+    const itinerary = { trazado:{ type:'LineString',coordinates:[[-4.36,37.55],[-4.359,37.551]] },etapas:[] };
+    source.prepare("INSERT INTO event_itineraries VALUES ('event','ruta.geojson',?)").run(JSON.stringify(itinerary));
     source.prepare("UPDATE events SET restricted = 1, created_by = 'admin' WHERE id = 'event'").run();
     source.prepare("INSERT INTO event_members VALUES ('event','musician')").run();
     source.prepare("INSERT INTO intentions VALUES ('event','musician','yes','',1,'musician',?,NULL)").run(now);
@@ -112,6 +114,8 @@ test('importa SQLite con PDF, identidad e historial y deja fuera los accesos tem
     assert.equal(counts.event_members,1);
     assert.equal(counts.work_recordings,1);
     assert.equal(counts.event_repertoire,1);
+    assert.equal(counts.event_itineraries,1);
+    assert.deepEqual(JSON.parse((await db.prepare("SELECT content FROM event_itineraries WHERE event_id = 'event'").get()).content),itinerary);
     assert.deepEqual((await db.prepare("SELECT content FROM work_recordings WHERE work_id = 'score'").get()).content,audio);
     assert.deepEqual(await db.prepare("SELECT restricted, created_by FROM events WHERE id = 'event'").get(),
       { restricted:1,created_by:'admin' });

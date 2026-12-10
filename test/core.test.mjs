@@ -229,6 +229,44 @@ test('gestión de eventos con validación, zona Madrid y avisos transaccionales'
   assert.ok(ics.data.includes('Local\\, sala 1'));
 });
 
+test('el itinerario de una procesión es editable y respeta los destinatarios del evento', async () => {
+  const procession = { ...future,title:'Procesión de prueba',type:'Procesión' };
+  const itinerary = {
+    name:'recorrido.geojson',
+    trazado:{ type:'LineString',coordinates:[[-4.36,37.55],[-4.359,37.551]] },
+    etapas:[{ nombre:'Salida',vertice:0 },{ nombre:'Llegada',fraccion:1 }],
+  };
+  assert.equal((await admin('/events','POST',{ ...future,itinerary })).status,422);
+  assert.equal((await musician('/events','POST',{ ...procession,itinerary })).status,403);
+  const invalid = { ...itinerary,trazado:{ ...itinerary.trazado,coordinates:[[0,0],[0,0]] } };
+  assert.equal((await admin('/events','POST',{ ...procession,itinerary:invalid })).status,422);
+  assert.equal(await db.prepare('SELECT id FROM events WHERE title = ?').get(procession.title),undefined);
+
+  const saved = await admin('/events','POST',{
+    ...procession,itinerary,audience:{ members:[ids.musician],instruments:[] },
+  });
+  assert.equal(saved.status,201);
+  const path = '/events/' + saved.data.id;
+  assert.equal((await client()(path)).status,401);
+  assert.equal((await newcomer(path)).status,404);
+  assert.deepEqual((await musician(path)).data.itinerary,itinerary);
+  const update = (version,values) => admin(path,'PUT',{ ...procession,version,...values });
+  assert.equal((await musician(path,'PUT',{ ...procession,version:saved.data.version,itinerary:null })).status,403);
+  const typeChange = await update(saved.data.version,{ type:'Actuación' });
+  assert.equal(typeChange.status,200);
+  assert.equal((await musician(path)).data.itinerary,null);
+  const restored = await update(typeChange.data.version,{});
+  assert.deepEqual((await musician(path)).data.itinerary,itinerary);
+
+  const replacement = { ...itinerary,name:'recorrido-revisado.geojson',etapas:[] };
+  const changed = await update(restored.data.version,{ itinerary:replacement });
+  assert.equal(changed.status,200);
+  assert.equal((await update(restored.data.version,{ itinerary:null })).status,409);
+  assert.deepEqual((await musician(path)).data.itinerary,replacement);
+  assert.equal((await update(changed.data.version,{ itinerary:null })).status,200);
+  assert.equal((await musician(path)).data.itinerary,null);
+});
+
 test('intención, reintento idempotente, corrección y privacidad', async () => {
   const path = '/events/' + event.id;
   const update = { value:'no', reason:'Prueba privada', version:0, key:randomUUID() };

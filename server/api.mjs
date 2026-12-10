@@ -16,6 +16,7 @@ import { authenticateWithGoogle } from './google.mjs';
 import { subscribe, unsubscribe } from './push.mjs';
 
 const pdfLimit = 7_100_000;
+const eventBodyLimit = 500_000;
 const now = () => new Date().toISOString();
 
 function loginResult(request,response,status,token,secure,value = {}) {
@@ -287,14 +288,14 @@ export function createApi(db, { sendMail, accountClock, google, push, publicSite
       return json(response,200,{ works:await listWorks(db) });
     }
     if (method === 'POST' && pathname === '/api/events') {
-      return json(response, 201, await saveEvent(db, member, await inputFor(eventRoles, 100000)));
+      return json(response, 201, await saveEvent(db, member, await inputFor(eventRoles, eventBodyLimit)));
     }
 
     route = pathname.match(/^\/api\/events\/([\w-]+)(?:\/(calendar|cancel|intention|presence|attachments|formation|template)(?:\/([\w-]+))?)?$/);
     if (route) {
       const [, id, action, related] = route;
       if (!action && method === 'GET') return json(response, 200, await eventDetail(db, member, id));
-      if (!action && method === 'PUT') return json(response, 200, await saveEvent(db, member, await inputFor(eventRoles, 100000), id));
+      if (!action && method === 'PUT') return json(response, 200, await saveEvent(db, member, await inputFor(eventRoles, eventBodyLimit), id));
       if (action === 'calendar' && method === 'GET') {
         const data = calendarFile(await visibleEvent(db, member, id));
         return response.writeHead(200, {

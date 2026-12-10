@@ -34,7 +34,7 @@ npx supabase login
 npx supabase db query --remote=vsmmpccqaywetuiyhevm --read-only "SELECT to_regnamespace('calvario') AS schema, to_regclass('calvario.schema_version') AS version_table;"
 ```
 
-Si el esquema está libre, inicialízalo con `dist/piloto/edge/schema.sql`. Si ya existe, consulta `calvario.schema_version`. Para actualizar a la versión 11, haz una copia y usa el archivo `upgrade-from-vN.sql` de `dist/piloto/edge`, donde N es la versión instalada (de 1 a 10). Si ya está en la versión 11, pasa al despliegue de la función.
+Si el esquema está libre, inicialízalo con `dist/piloto/edge/schema.sql`. Si ya existe, consulta `calvario.schema_version`. Para actualizar a la versión 12, haz una copia y usa el archivo `upgrade-from-vN.sql` de `dist/piloto/edge`, donde N es la versión instalada (de 1 a 11). Si ya está en la versión 12, pasa al despliegue de la función.
 
 ```powershell
 npx supabase db query --remote=vsmmpccqaywetuiyhevm --file dist/piloto/edge/schema.sql --yes
@@ -72,6 +72,8 @@ En **Calendario → Nuevo evento → Destinatarios** puedes convocar a toda la b
 
 Al crear o editar una convocatoria, abre **Repertorio del evento → Elegir marchas** y selecciona las obras en el orden previsto. Desde la ficha del evento se pueden reproducir sus grabaciones o abrir los enlaces de YouTube.
 
+Al elegir **Procesión**, puedes cargar un archivo **GeoJSON** de hasta 1 MiB. Admite un trazado `LineString` con un máximo de 5000 puntos, directamente, dentro de una `Feature` o en una `FeatureCollection` de un elemento. Las etapas opcionales se pueden incluir en `properties.etapas` de la `Feature` o en un objeto `{ "trazado": ..., "etapas": [...] }`, siguiendo el formato de Compás de calle. En la ficha se abre el visor con el recorrido y su resumen de 20 segundos. Desde **Editar** puedes sustituir o retirar el itinerario.
+
 ## Partituras
 
 Los músicos pueden ver y descargar los PDF vigentes de su instrumento y de sus voces asignadas. El Director General puede añadir una segunda voz del mismo instrumento desde **Gestión → Directorio → Editar ficha → Segunda voz (opcional)**. **Ver** abre el visor con cambio de página, zoom, ajuste de anchura y pantalla completa. Las copias guardadas se pueden leer también sin conexión. **Descargar** exporta el PDF y **Sin conexión** lo guarda en este dispositivo. En **Repertorio → Descargar mis partituras** se descarga todo su repertorio autorizado en un ZIP. **Descarga por lotes** permite seleccionar PDF concretos. Dirección tiene acceso al catálogo completo y puede cargar hasta 20 PDF por lote, con un máximo de 5 MiB por archivo.
@@ -92,13 +94,13 @@ Firebase sigue verificando el acceso con Google. Node.js aplica los permisos, si
 
 ### Migrar una base SQLite existente
 
-Detén la instancia que escribe en SQLite durante el cambio o utiliza una copia coherente del archivo de esquema 3 a 13. Prepara primero un destino vacío con `npm run db:setup`, y luego ejecuta:
+Detén la instancia que escribe en SQLite durante el cambio o utiliza una copia coherente del archivo de esquema 3 a 14. Prepara primero un destino vacío con `npm run db:setup`, y luego ejecuta:
 
 ```sh
 npm run db:import -- data/copias/antes-supabase.sqlite
 ```
 
-La importación conserva las cuentas, las fichas sin cuenta, las vinculaciones con Google, el historial, los avisos, el inventario, los PDF con sus versiones, las grabaciones y el repertorio de cada evento. Comprueba las relaciones, verifica las huellas de los archivos y cancela la operación si hay un error o el destino contiene datos. Las sesiones, enlaces temporales y suscripciones push se vuelven a crear desde la app. Guarda la copia de origen hasta verificar el piloto.
+La importación conserva las cuentas, las fichas sin cuenta, las vinculaciones con Google, el historial, los avisos, el inventario, los PDF con sus versiones, las grabaciones, el repertorio y los itinerarios de cada evento. Comprueba las relaciones, verifica las huellas de los archivos y cancela la operación si hay un error o el destino contiene datos. Las sesiones, enlaces temporales y suscripciones push se vuelven a crear desde la app. Guarda la copia de origen hasta verificar el piloto.
 
 ## Confirmar un correo o recuperar la contraseña
 

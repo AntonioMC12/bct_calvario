@@ -3,6 +3,7 @@ import { actionLink, area, back, bindForm, button, displayTime, empty, errorRegi
 import { localMinute } from './time.js';
 import { canManage, canManageEvents, canManageMaterial, canManageRepertoire, canTakeAttendance, duesRoles, memberRoles } from './roles.js';
 import { musicalFields, bindMusicalFields } from './part-options.js';
+import { itineraryFileLimit, normalizeItinerary } from './itinerary.js';
 
 const eventTypes = ['Ensayo','Actuación','Reunión','Procesión','Certamen','Concierto'];
 const manager = state => !state.offline && canManage(state.member.role);
@@ -278,6 +279,15 @@ function repertoireFields(works,current) {
     '</div><p data-repertoire-empty class="muted" hidden>No hay marchas que coincidan.</p></div></details></fieldset>';
 }
 
+async function readItinerary(file) {
+  if (file.size > itineraryFileLimit) throw new Error('El archivo del itinerario puede ocupar hasta 1 MiB.');
+  let data;
+  try { data = JSON.parse(await file.text()); } catch {
+    throw new Error('El archivo del itinerario no contiene un JSON válido.');
+  }
+  return { name:file.name.slice(0,160), ...normalizeItinerary(data) };
+}
+
 export async function eventEditor(content, ctx, id) {
   const creating = id === 'nuevo';
   if (ctx.state.offline || !canManageEvents(ctx.state.member.role)) {
@@ -302,6 +312,13 @@ export async function eventEditor(content, ctx, id) {
     '<div class="event-layout"><form class="card stack" id="event-form"><h2>Convocatoria</h2>' +
     field('title','Título','required maxlength="120"',event.title) +
     '<label>Tipo<select name="type">' + options(Object.fromEntries(eventTypes.map(type => [type,type])),event.type) + '</select></label>' +
+    '<fieldset class="stack" id="itinerary-fields" hidden><legend>Itinerario de la procesión</legend>' +
+    (detail?.itinerary ? '<p class="muted">Archivo actual · ' + esc(detail.itinerary.name) + '</p>' : '') +
+    '<label>' + (detail?.itinerary ? 'Sustituir itinerario GeoJSON' : 'Cargar itinerario GeoJSON') +
+    '<input type="file" name="routeFile" accept=".geojson,.json,application/geo+json,application/json" aria-describedby="itinerary-help"></label>' +
+    '<p class="muted" id="itinerary-help">Archivo con un trazado LineString y etapas opcionales. Hasta 1 MiB.</p>' +
+    (detail?.itinerary ? '<label class="choice"><input type="checkbox" name="removeRoute"><span>Retirar itinerario al guardar</span></label>' : '') +
+    '</fieldset>' +
     '<label class="choice event-roll-call"><input type="checkbox" name="roll_call"' +
     ((creating || event.roll_call) ? ' checked' : '') + '><span><strong>Pasar lista</strong>' +
     '<span class="muted">Permite registrar la presencia de los convocados al comenzar el evento.</span></span></label>' +
@@ -327,6 +344,17 @@ export async function eventEditor(content, ctx, id) {
       '<section class="card stack"><h2>Cancelar convocatoria</h2><p class="muted">El evento seguirá en el calendario y se publicará un aviso.</p>' +
       '<form id="cancel">' + errorRegion + button('Cancelar evento','secondary') + '</form></section>') + '</div></div>';
   const form = content.querySelector('#event-form');
+  const itineraryFields = form.querySelector('#itinerary-fields');
+  const routeFile = form.elements.routeFile;
+  const removeRoute = form.elements.removeRoute;
+  const updateItineraryFields = () => {
+    const procession = form.elements.type.value === 'Procesión';
+    itineraryFields.hidden = itineraryFields.disabled = !procession;
+    routeFile.disabled = Boolean(removeRoute?.checked);
+  };
+  form.elements.type.addEventListener('change',updateItineraryFields);
+  removeRoute?.addEventListener('change',updateItineraryFields);
+  updateItineraryFields();
   const repertoireSearch = form.querySelector('[data-repertoire-search]');
   if (repertoireSearch) {
     const choices = [...form.querySelectorAll('[data-event-work]')];
@@ -365,14 +393,15 @@ export async function eventEditor(content, ctx, id) {
   };
   form.elements.reminder.onchange = toggleReminder;
   toggleReminder();
-  bindForm(form, async ({ audience_mode, ...input }) => {
+  bindForm(form, async ({ audience_mode, routeFile, removeRoute, ...input }) => {
     const selected = kind => Array.from(form.querySelectorAll('[data-audience="' + kind + '"]:checked'), box => box.value);
     const audience = audience_mode === 'selected' ? { members:selected('members'), instruments:selected('instruments') } : undefined;
     if (audience && !audience.members.length && !audience.instruments.length) {
       throw new Error('Selecciona al menos un miembro o un grupo de instrumentos.');
     }
+    const itinerary = removeRoute ? null : routeFile?.name ? await readItinerary(routeFile) : undefined;
     const saved = await ctx.api(creating ? '/events' : '/events/' + id,creating ? 'POST' : 'PUT',{
-      ...input, audience, repertoire:[...repertoire], version:event.version,
+      ...input, audience, itinerary, repertoire:[...repertoire], version:event.version,
       roll_call:form.elements.roll_call.checked, reminder_minutes:input.reminder ? Number(input.minutes) : null,
     });
     await ctx.refresh();

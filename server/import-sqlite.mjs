@@ -3,7 +3,7 @@ import { digest } from './security.mjs';
 
 const newTables = ['material_items','material_loans','catalog_values'];
 const tables = ['members','events','intentions','presence','notices','inbox','formations','templates',
-  'works','files','google_identities','audit',...newTables,'material_requests','event_members','work_recordings','event_repertoire'];
+  'works','files','google_identities','audit',...newTables,'material_requests','event_members','work_recordings','event_repertoire','event_itineraries'];
 const sessionTables = ['sessions','account_tokens','push_subscriptions','push_jobs'];
 
 function columns(statement) {
@@ -20,8 +20,8 @@ export async function importSqlite(destination,filename) {
   try {
     source.exec('BEGIN');
     const { user_version: version } = source.prepare('PRAGMA user_version').get();
-    if (version < 3 || version > 13) {
-      throw new Error('Usa una copia de SQLite con una versión de esquema entre 3 y 13.');
+    if (version < 3 || version > 14) {
+      throw new Error('Usa una copia de SQLite con una versión de esquema entre 3 y 14.');
     }
     if (source.prepare('PRAGMA foreign_key_check').get()) throw new Error('La copia SQLite contiene relaciones no válidas.');
     return await destination.transaction(async () => {
@@ -37,6 +37,7 @@ export async function importSqlite(destination,filename) {
       for (const table of tables) {
         if (table === 'event_members' && version < 10) continue;
         if (version < 13 && ['work_recordings','event_repertoire'].includes(table)) continue;
+        if (table === 'event_itineraries' && version < 14) continue;
         if (table === 'material_requests' && version < 8) continue;
         if (version < 5 && newTables.includes(table)) continue;
         const select = source.prepare('SELECT * FROM ' + table);

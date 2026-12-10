@@ -159,8 +159,8 @@ svg { display: block; }
 .home-scores { display: grid; gap: .35rem; }
 .home-scores .row { background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); box-shadow: var(--shadow); }
 .home-scores .tile { background: var(--inset); color: var(--link); }
-:is(.home-view,.calendar-view) .section-head h2, :is(.event-attendance,.event-documents) h2 { display: flex; align-items: center; gap: .45rem; }
-:is(.home-view,.calendar-view) .section-head .icon, :is(.event-attendance,.event-documents) h2 .icon { color: var(--link); width: 18px; height: 18px; }
+:is(.home-view,.calendar-view) .section-head h2, :is(.event-attendance,.event-documents,.event-itinerary) h2 { display: flex; align-items: center; gap: .45rem; }
+:is(.home-view,.calendar-view) .section-head .icon, :is(.event-attendance,.event-documents,.event-itinerary) h2 .icon { color: var(--link); width: 18px; height: 18px; }
 .event-card { display: grid; gap: .65rem; }
 .event-featured { gap: .9rem; border-top: 5px solid var(--red); }
 .home-rehearsal { margin-top: 1.25rem; }
@@ -204,6 +204,8 @@ svg { display: block; }
 .event-attendance .event-description { display: flex; align-items: flex-start; gap: .55rem; }
 .event-attendance .event-action > span { display: flex; align-items: center; gap: .5rem; }
 .event-documents > .muted:last-child { text-align: center; }
+.event-itinerary { grid-column: 1 / -1; min-width: 0; }
+.event-itinerary visor-itinerario { display: block; --visor-alto: clamp(340px, 52vh, 590px); }
 .event-repertoire { display: grid; gap: .85rem; margin: 0; padding-inline-start: 1.4rem; }
 .event-repertoire li + li { border-top: 1px solid var(--line); padding-top: .85rem; }
 .recording-actions { display: flex; flex-wrap: wrap; align-items: flex-start; gap: .55rem; }
@@ -721,6 +723,7 @@ dialog .actions { justify-content: flex-end; }
   .home-grid { grid-template-columns: minmax(0,1.07fr) minmax(0,.93fr); }
   .event-layout, .formation-layout { grid-template-columns: minmax(0,1.2fr) minmax(0,1fr); }
   .event-layout:has(.event-documents) .event-side { grid-area: 1 / 2 / span 2; }
+  .event-layout:has(.event-itinerary) .event-side { grid-row-end: span 1; }
   .calendar-layout { grid-template-columns: minmax(270px,1.1fr) minmax(0,1fr); }
   .calendar-list { grid-template-columns: minmax(0, 1fr); }
   .calendar-list .schedule { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 1.4rem; }

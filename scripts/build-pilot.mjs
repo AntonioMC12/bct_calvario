@@ -27,7 +27,7 @@ await Promise.all([
   mkdir(join(shared,'server'),{ recursive:true }),
   mkdir(join(shared,'src'),{ recursive:true }),
 ]);
-const src = ['access.js','connection.js','events.js','google.js','install.js','main.js','management.js','material.js','part-options.js','parts.js','push.js',
+const src = ['access.js','connection.js','event-itinerary.js','events.js','google.js','install.js','itinerary.js','main.js','management.js','material.js','part-options.js','parts.js','push.js',
   'repertoire.js','recordings.js','pdf-viewer.js','report.js','roles.js','storage.js','styles.css','theme.js','time.js','ui.js'];
 const assets = ['escudo.png','escudo_calvario_vector.svg','icon-192.png','icon-512.png','google-g.png','login-hero.jpg','inter.woff2','cinzel.woff2',
   'plus-jakarta-sans.woff2','inter-LICENSE.txt','cinzel-LICENSE.txt','plus-jakarta-sans-LICENSE.txt'];
@@ -37,7 +37,7 @@ const html = await readFile('index.html','utf8');
 const csp = "default-src 'self'; script-src 'self' 'wasm-unsafe-eval' https://www.gstatic.com https://apis.google.com; " +
   "style-src 'self'; img-src 'self'; font-src 'self'; media-src blob:; object-src 'none'; base-uri 'none'; form-action 'self'; " +
   "frame-src https://www.google.com/maps https://*.firebaseapp.com https://apis.google.com https://accounts.google.com; " +
-  "connect-src 'self' https://identitytoolkit.googleapis.com https://securetoken.googleapis.com https://*.firebaseapp.com " + edge.origin;
+  "connect-src 'self' https://identitytoolkit.googleapis.com https://securetoken.googleapis.com https://*.firebaseapp.com https://tiles.openfreemap.org " + edge.origin;
 const postgresSql = await Promise.all([
   readFile('server/postgres/001-initial.sql','utf8'),
   readFile('server/postgres/002-roster-members.sql','utf8'),
@@ -50,11 +50,16 @@ const postgresSql = await Promise.all([
   readFile('server/postgres/009-band-roles.sql','utf8'),
   readFile('server/postgres/010-secondary-voice.sql','utf8'),
   readFile('server/postgres/011-recordings-and-event-repertoire.sql','utf8'),
+  readFile('server/postgres/012-event-itineraries.sql','utf8'),
 ]);
 const migration = sql => 'BEGIN;\nSELECT pg_advisory_xact_lock(741697124518);\n' + sql + '\nCOMMIT;\n';
 
 await Promise.all([
   ...src.map(file => cp(join('src',file),join(siteDir,'src',file))),
+  cp('src/visor-itinerario',join(siteDir,'src','visor-itinerario'),{ recursive:true }),
+  ...['maplibre-gl.mjs','maplibre-gl-worker.mjs','maplibre-gl-shared.mjs','maplibre-gl.css'].map(file =>
+    cp(join('node_modules','maplibre-gl','dist',file),join(siteDir,'public','maplibre',file))),
+  cp('node_modules/maplibre-gl/LICENSE.txt',join(siteDir,'public','maplibre','LICENSE.txt')),
   cp('node_modules/pdfjs-dist/build/pdf.min.mjs',join(siteDir,'public/pdfjs/pdf.min.mjs')),
   cp('node_modules/pdfjs-dist/build/pdf.worker.min.mjs',join(siteDir,'public/pdfjs/pdf.worker.min.mjs')),
   cp('node_modules/pdfjs-dist/standard_fonts',join(siteDir,'public/pdfjs/standard_fonts'),{ recursive:true }),
@@ -66,7 +71,7 @@ await Promise.all([
   ...domain.map(file => cp(join('server',file + '.mjs'),join(shared,'server',file + '.mjs'))),
   ...['index.mjs','handler.mjs','deno.json'].map(file => cp(join('deployment','edge',file),join(functionDir,file))),
   cp(join('deployment','edge','config.toml'),join(projectDir,'supabase','config.toml')),
-  ...['parts.js','roles.js','time.js'].map(file => cp(join('src',file),join(shared,'src',file))),
+  ...['itinerary.js','parts.js','roles.js','time.js'].map(file => cp(join('src',file),join(shared,'src',file))),
   writeFile(join(functionDir,'site.mjs'),'export const defaultSite = ' + JSON.stringify(pages.href) + ';\n'),
   writeFile(join(projectDir,'schema.sql'),migration(postgresSql.join('\n'))),
   ...postgresSql.slice(1).map((_,index) => {

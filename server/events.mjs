@@ -1,9 +1,10 @@
 import { randomUUID } from 'node:crypto';
 import { Buffer } from 'node:buffer';
 import { transaction } from './store.mjs';
-import { choice, integer, requireThat, text } from './http.mjs';
+import { choice, HttpError, integer, requireThat, text } from './http.mjs';
 import { madridInstant } from '../src/time.js';
 import { canManage, canManageEvents, canTakeAttendance } from '../src/roles.js';
+import { normalizeItinerary } from '../src/itinerary.js';
 
 export const types = ['Ensayo', 'Actuación', 'Reunión', 'Procesión', 'Certamen', 'Concierto'];
 const now = () => new Date().toISOString();
@@ -122,7 +123,10 @@ export async function eventDetail(db, member, id) {
   const repertoire = await db.prepare(`SELECT w.*, r.audio_name, coalesce(r.youtube, '') AS youtube
     FROM event_repertoire e JOIN works w ON w.id = e.work_id LEFT JOIN work_recordings r ON r.work_id = w.id
     WHERE e.event_id = ? ORDER BY e.position`).all(id);
-  return { event: { ...event, intention: 'unset', reason: '', intention_version: 0, ...own }, roster, attachments, repertoire };
+  const route = event.type === 'Procesión'
+    ? await db.prepare('SELECT name, content FROM event_itineraries WHERE event_id = ?').get(id) : null;
+  const itinerary = route ? { name:route.name, ...JSON.parse(route.content) } : null;
+  return { event: { ...event, intention: 'unset', reason: '', intention_version: 0, ...own }, roster, attachments, repertoire, itinerary };
 }
 
 async function saveEventRepertoire(db, eventId, ids) {
@@ -183,6 +187,16 @@ export async function saveEvent(db, actor, input, id) {
   const description = text(input.description, 3000, 'Descripción');
   const minutes = input.reminder_minutes == null ? null : integer(input.reminder_minutes, 1, 10080, 'Antelación');
   requireThat(input.roll_call === undefined || typeof input.roll_call === 'boolean', 422, 'La opción de pasar lista no es válida.');
+  let itinerary;
+  if (input.itinerary != null) {
+    requireThat(type === 'Procesión', 422, 'El itinerario solo se puede adjuntar a una procesión.');
+    const name = text(input.itinerary.name,160,'Nombre del archivo',true);
+    try {
+      itinerary = { name, content:JSON.stringify(normalizeItinerary(input.itinerary)) };
+    } catch (error) {
+      throw new HttpError(422,error.message);
+    }
+  }
 
   return transaction(db, async () => {
     if (!id) {
@@ -214,6 +228,11 @@ export async function saveEvent(db, actor, input, id) {
       await audit(db, actor.id, 'event.update', id);
     }
     if (input.repertoire !== undefined) await saveEventRepertoire(db,id,input.repertoire);
+    if (itinerary) await db.prepare(`
+      INSERT INTO event_itineraries(event_id, name, content) VALUES (?, ?, ?)
+      ON CONFLICT(event_id) DO UPDATE SET name = excluded.name, content = excluded.content
+    `).run(id,itinerary.name,itinerary.content);
+    if (input.itinerary === null) await db.prepare('DELETE FROM event_itineraries WHERE event_id = ?').run(id);
     return await eventById(db, id);
   });
 }
