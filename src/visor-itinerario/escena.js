@@ -78,7 +78,8 @@ export function montarEscena(contenedor, { config, ruta, tema, aereoInicial, sel
     const destino = camara.overview ? general() : {
       center: camara.coord, zoom: Math.min(17.4, zoomMax), pitch: en3D ? pitch : 0, padding: margenesCentrados,
     };
-    map.easeTo({ ...destino, duration: movimientoReducido.matches ? 0 : 900 });
+    if (camara.inmediata || movimientoReducido.matches) map.jumpTo(destino);
+    else map.easeTo({ ...destino, duration: 900 });
   }
 
   function actualizar(estado) {
@@ -151,7 +152,7 @@ export function montarEscena(contenedor, { config, ruta, tema, aereoInicial, sel
   const proyeccion = () => capaProyectada(config, aereo, en3D);
   map.once('load', () => {
     listo = true;
-    map.jumpTo(general());
+    if (!playback?.camara?.inmediata) map.jumpTo(general());
     for (const { pin } of pins) pin.addTo(map);
     banda.addTo(map);
     if (config.aereo?.relieve) capaAerea = crearRutaAerea(map, proyeccion, () => playback?.activo, ruta.tramos, tema);

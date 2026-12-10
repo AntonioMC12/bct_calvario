@@ -8,17 +8,17 @@ const streetMap = {
       { id:'water', type:'fill', source:'streets', 'source-layer':'water',
         paint:{ 'fill-color':'#304a63' } },
       { id:'buildings', type:'fill', source:'streets', 'source-layer':'building', minzoom:13,
-        paint:{ 'fill-color':'#3e4655' } },
+        paint:{ 'fill-color':'#403a35' } },
       { id:'roads', type:'line', source:'streets', 'source-layer':'transportation',
         filter:['!=',['get','class'],'rail'], layout:{ 'line-cap':'round','line-join':'round' },
-        paint:{ 'line-color':'#626b7a','line-width':['interpolate',['linear'],['zoom'],12,1,18,8] } },
+        paint:{ 'line-color':'#74665c','line-width':['interpolate',['linear'],['zoom'],12,1,18,8] } },
       { id:'buildings-3d', type:'fill-extrusion', source:'streets', 'source-layer':'building', minzoom:14,
-        paint:{ 'fill-extrusion-color':'#495467','fill-extrusion-height':['coalesce',['get','render_height'],6],
+        paint:{ 'fill-extrusion-color':'#514843','fill-extrusion-height':['coalesce',['get','render_height'],6],
           'fill-extrusion-base':['coalesce',['get','render_min_height'],0] } },
       { id:'street-names', type:'symbol', source:'streets', 'source-layer':'transportation_name', minzoom:14,
         layout:{ 'symbol-placement':'line','text-field':['coalesce',['get','name:es'],['get','name'],''],
           'text-font':['Noto Sans Regular'],'text-size':12 },
-        paint:{ 'text-color':'#eeeeef','text-halo-color':'#202733','text-halo-width':1 } },
+        paint:{ 'text-color':'#f1ede5','text-halo-color':'#1c1c17','text-halo-width':1 } },
     ],
     creditos:[
       { nombre:'OpenFreeMap',url:'https://openfreemap.org/' },
@@ -34,7 +34,6 @@ const nuevaCarteya = {
     ocultarEnAereo:streetMap.ilustrado.layers.map(layer => layer.id),
   },
   aereo:{
-    inicial:false,
     ortofoto:{
       type:'raster',
       tiles:['https://tms-pnoa-ma.idee.es/1.0.0/pnoa-ma/{z}/{x}/{y}.jpeg'],
@@ -54,9 +53,9 @@ export async function showEventItinerary(container,itinerary) {
     const inNuevaCarteya = itinerary.trazado.coordinates.every(([lon,lat]) =>
       lon >= -4.479 && lon <= -4.455 && lat >= 37.577 && lat <= 37.596);
     viewer.configMapa = inNuevaCarteya ? nuevaCarteya : streetMap;
-    viewer.tema = { acento:'#ff7b83',realce:'#ffe1e3',fondo:'#202733' };
     viewer.trazado = itinerary.trazado;
-    viewer.etapas = itinerary.etapas;
+    viewer.etapas = itinerary.etapas.some(stage => stage.vertice === 0 || stage.fraccion === 0)
+      ? itinerary.etapas : [{ nombre:'Salida',vertice:0 }, ...itinerary.etapas];
     container.replaceChildren(viewer);
   } catch {
     container.querySelector('[role="status"]').textContent = 'No se pudo cargar el visor del itinerario.';

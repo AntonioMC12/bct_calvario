@@ -1,5 +1,10 @@
 # Seguimiento del desarrollo
 
+## 2026-12-10 · Apertura y colores del visor de itinerarios
+
+- RF09–RF15. El mapa abre en Aéreo cuando hay ortofoto y centra la cámara en la salida. El primer punto se destaca en el mapa y en la lista. Si el itinerario no tiene una etapa en el primer vértice, el visor muestra un marcador de salida. Los controles y la lista toman los colores del tema de Calvario, y el trazado usa el rojo de la marca con un borde marfil. Caché PWA v53.
+- Pasaron `npm run check` y las 42 pruebas generales. Se probó en Chromium a 390 px con la geometría de la Borriquita, los temas claro y oscuro, el cambio de fondo y otro recorrido sin etapas. El despliegue del cliente queda pendiente.
+
 ## 2026-12-10 · Fondo aéreo en Nueva Carteya
 
 - RF09–RF15. El visor ofrece los fondos Aéreo e Ilustrado si el trazado queda dentro del casco urbano de Nueva Carteya. Abre con el callejero y carga las teselas de PNOA Máxima Actualidad al elegir Aéreo. La ortofoto se solicita directamente al servicio oficial con créditos visibles. La detección usa las coordenadas del GeoJSON y se aplica a los itinerarios ya guardados. Caché PWA v52.
