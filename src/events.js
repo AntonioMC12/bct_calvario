@@ -3,10 +3,12 @@ import { area, attendanceBadge, back, bindForm, button, dateOnly, dayKey, displa
 import { canManage, canManageEvents, canTakeAttendance } from './roles.js';
 import { bindRecordings, recordingControls } from './recordings.js';
 import { showEventItinerary } from './event-itinerary.js';
+import { holyWeekDates } from './time.js';
 
 const today = () => dayKey(new Date());
 let selected = today();
 let mode = 'month';
+let holyWeekYear;
 const manager = state => !state.offline && canManage(state.member.role);
 const rollManager = state => !state.offline && canTakeAttendance(state.member.role);
 const eventHref = id => '#/calendario/' + id;
@@ -16,8 +18,7 @@ function changeMonth(direction) {
   selected = new Date(Date.UTC(year, month - 1 + direction, 1)).toISOString().slice(0,10);
 }
 
-export function calendar(content, ctx, focus) {
-  const { state } = ctx;
+function monthCalendar(state) {
   const visible = state.data.events.filter(event => dayKey(event.starts).slice(0,7) === selected.slice(0,7));
   const byDay = Map.groupBy(visible, event => dayKey(event.starts));
   const [year, month] = selected.split('-').map(Number);
@@ -55,18 +56,57 @@ export function calendar(content, ctx, focus) {
     (visible.length ? (upcoming.length ? '<div class="schedule-group">' + sectionTitle('Próximos') + cards(upcoming) + '</div>' : '') +
     (past.length ? '<div class="schedule-group">' + sectionTitle('Pasados y cancelados') + cards(past) + '</div>' : '') :
       empty('No hay eventos este mes.'));
-  content.innerHTML = '<div class="calendar-view">' + header('Calendario','',
-    !state.offline && canManageEvents(state.member.role) ? '<a class="button primary" href="#/calendario/nuevo">' + icon('plus') + 'Nuevo evento</a>' : '') +
-    segment('Vista de calendario',[['month','Mes','grid'],['list','Lista','list']],mode) +
-    '<div class="calendar-layout' + (mode === 'list' ? ' calendar-list' : '') + '"><section class="card calendar-card">' +
+  return '<div class="calendar-layout' + (mode === 'list' ? ' calendar-list' : '') + '"><section class="card calendar-card">' +
     '<div class="calendar-head"><div class="month-controls"><button type="button" id="previous" aria-label="Mes anterior">' + icon('left') +
     '</button><h2 aria-live="polite">' + monthLabel[0].toUpperCase() + monthLabel.slice(1) +
     '</h2><button type="button" id="next" aria-label="Mes siguiente">' + icon('right') + '</button></div>' +
     '<button type="button" id="today" class="button quiet">Hoy</button></div>' + calendarGrid + '</section>' +
-    '<section class="schedule">' + schedule + '</section></div></div>';
-  content.querySelector('#previous').onclick = () => { changeMonth(-1); calendar(content,ctx,'#previous'); };
-  content.querySelector('#next').onclick = () => { changeMonth(1); calendar(content,ctx,'#next'); };
-  content.querySelector('#today').onclick = () => { selected = today(); calendar(content,ctx,'#today'); };
+    '<section class="schedule">' + schedule + '</section></div>';
+}
+
+const shortDate = new Intl.DateTimeFormat('es-ES',{ day:'numeric', month:'long', timeZone:'UTC' });
+
+function holyWeekCalendar(state) {
+  const currentDate = today();
+  const currentYear = Number(currentDate.slice(0,4));
+  holyWeekYear ??= currentYear + Number(currentDate > holyWeekDates(currentYear).end);
+  const { start, end } = holyWeekDates(holyWeekYear);
+  const processions = state.data.events.filter(event => {
+    if (event.type !== 'Procesión' || event.cancelled) return false;
+    const date = dayKey(event.starts);
+    return date >= start && date <= end;
+  });
+  const groups = [...Map.groupBy(processions,event => dayKey(event.starts))].map(([date,events]) => {
+    const label = date === start ? 'Domingo de Ramos' : date === end ? 'Domingo de Resurrección' : dateOnly(date);
+    return '<div class="schedule-group">' + sectionTitle(label) +
+      events.map(event => eventCard(event,state.pending[event.id])).join('') + '</div>';
+  }).join('');
+  const dateText = value => '<time datetime="' + value + '">' + shortDate.format(new Date(value + 'T12:00:00Z')) + '</time>';
+  return '<div class="calendar-layout calendar-list"><section class="card calendar-card holy-week-card">' +
+    '<div class="month-controls"><button type="button" id="previous" aria-label="Semana Santa del año anterior">' + icon('left') + '</button>' +
+    '<h2 aria-live="polite">Semana Santa ' + holyWeekYear + '</h2>' +
+    '<button type="button" id="next" aria-label="Semana Santa del año siguiente">' + icon('right') + '</button></div>' +
+    '<dl class="holy-week-dates"><div><dt>Domingo de Ramos</dt><dd>' + dateText(start) + '</dd></div>' +
+    '<div><dt>Domingo de Resurrección</dt><dd>' + dateText(end) + '</dd></div></dl>' +
+    (state.offline ? '<p class="muted">Sin conexión. Se muestran las convocatorias guardadas.</p>' : '') + '</section>' +
+    '<section class="schedule" aria-label="Procesiones programadas">' +
+    (groups || empty('No hay procesiones programadas para esta Semana Santa.')) + '</section></div>';
+}
+
+export function calendar(content, ctx, focus) {
+  const { state } = ctx;
+  content.innerHTML = '<div class="calendar-view">' + header('Calendario','',
+    !state.offline && canManageEvents(state.member.role) ? '<a class="button primary" href="#/calendario/nuevo">' + icon('plus') + 'Nuevo evento</a>' : '') +
+    segment('Vista de calendario',[['month','Mes','grid'],['list','Lista','list'],['holy-week','Semana Santa','calendario']],mode) +
+    (mode === 'holy-week' ? holyWeekCalendar(state) : monthCalendar(state)) + '</div>';
+  const step = (direction,selector) => {
+    if (mode === 'holy-week') holyWeekYear += direction;
+    else changeMonth(direction);
+    calendar(content,ctx,selector);
+  };
+  content.querySelector('#previous').onclick = () => step(-1,'#previous');
+  content.querySelector('#next').onclick = () => step(1,'#next');
+  content.querySelector('#today')?.addEventListener('click', () => { selected = today(); calendar(content,ctx,'#today'); });
   content.querySelector('.segments').onclick = event => {
     const value = event.target.closest('button')?.dataset.value;
     if (value) { mode = value; calendar(content,ctx,'.segments [aria-pressed="true"]'); }

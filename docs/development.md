@@ -1,5 +1,10 @@
 # Seguimiento del desarrollo
 
+## 2026-12-10 · Semana Santa en Calendario
+
+- RF09–RF15. El selector Mes, Lista y Semana Santa abre inicialmente la edición en curso o la próxima. La vista agrupa por día las procesiones vigentes desde el Domingo de Ramos hasta el Domingo de Resurrección, ambos incluidos según la hora de Madrid. Las flechas permiten cambiar de año y cada tarjeta abre la convocatoria. Se usan los eventos visibles para la cuenta y, sin conexión, los guardados por la app. Caché PWA v54.
+- Pasaron `npm run check` y las 43 pruebas generales. En Chromium a 320 px se verificaron los límites en hora de Madrid, la agrupación, el acceso a la convocatoria, el cambio de año y las vistas Mes y Lista. El despliegue del cliente queda pendiente.
+
 ## 2026-12-10 · Apertura y colores del visor de itinerarios
 
 - RF09–RF15. El mapa abre en Aéreo cuando hay ortofoto y centra la cámara en la salida. El primer punto se destaca en el mapa y en la lista. Si el itinerario no tiene una etapa en el primer vértice, el visor muestra un marcador de salida. Los controles y la lista toman los colores del tema de Calvario, y el trazado usa el rojo de la marca con un borde marfil. Caché PWA v53.
