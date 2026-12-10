@@ -14,6 +14,7 @@ import { clearPush, offerPush, pushSettings } from './push.js';
 import { installedApp, mobileDevice, updateInstallGuide } from './install.js';
 import { backend, captureSession, clearSession, hosted, openPrivateLink, suspendSession } from './connection.js';
 import { canManage } from './roles.js';
+import { renderNoticeText, showNoticePoll } from './notice-ui.js';
 
 const shell = document.querySelector('#shell');
 const dialog = document.querySelector('#dialog');
@@ -259,7 +260,7 @@ function home(data) {
   const upcoming = data.events.filter(event => !event.cancelled && Date.parse(event.starts) > Date.now());
   const [next] = upcoming;
   const rehearsal = upcoming.find(event => event.type === 'Ensayo' && event.invited !== 0);
-  const unread = data.notices.filter(item => !item.read_at);
+  const unread = data.notices.filter(item => !item.read_at && !item.sent_only);
   const memberPart = instrument(data.member);
   const personal = data.works.flatMap(work => work.scores.filter(file => matchesScore(file, data.member))
     .map(file => ({ work, file }))).slice(0,3);
@@ -336,19 +337,24 @@ function bindNotices(content, id) {
     const notice = data.notices.find(item => item.id === id);
     if (!notice) return void (content.innerHTML = back('Avisos','#/avisos') + empty('Aviso no encontrado.'));
     content.innerHTML = back('Avisos','#/avisos') + '<article class="card stack notice-detail">' +
-      header(notice.title, displayTime(notice.created_at), '', 'Aviso') + '<p class="pre notice-message">' + esc(notice.message) + '</p>' +
+      header(notice.title, displayTime(notice.created_at), '', 'Aviso') +
+      (notice.message ? '<p class="pre notice-message">' + (notice.markup ? renderNoticeText(notice.markup) : esc(notice.message)) + '</p>' : '') +
       noticeEventPreview(notice,data.events) +
-      (notice.read_at ? pill('Lectura confirmada · ' + displayTime(notice.read_at),'good') :
-        state.offline ? pill('Pendiente de lectura','waiting') : '<form class="stack">' +
+      (notice.sent_only ? pill('Enviado') : notice.read_at ? pill('Lectura confirmada · ' + displayTime(notice.read_at),'good') :
+        state.offline ? pill('Pendiente de lectura','waiting') : '<form class="stack" data-confirm-reading>' +
           errorRegion + '<button class="button primary">' + icon('check-ring') + 'Confirmar lectura</button>' +
           '<p class="muted align-center">Abrir el aviso no confirma su lectura.</p></form>') + '</article>' +
+      (notice.has_poll ? '<section class="card stack notice-poll"><h2>Encuesta</h2><p class="muted" role="status">' +
+        (state.offline ? 'Conéctate para consultar la encuesta y votar.' : 'Cargando encuesta…') + '</p></section>' : '') +
       (canManage(state.member.role) && !state.offline ? '<section class="card stack notice-receipts"><h2>Confirmaciones de lectura</h2>' +
         '<p class="muted" role="status">Consultando confirmaciones…</p></section>' : '');
     const receipts = content.querySelector('.notice-receipts p');
     if (receipts) api('/notices/' + id + '/receipts').then(({ total, confirmed }) => {
       receipts.textContent = confirmed + ' de ' + total + ' destinatarios han confirmado la lectura.';
     }).catch(error => { receipts.textContent = error.message; });
-    const form = content.querySelector('form');
+    const poll = content.querySelector('.notice-poll');
+    if (poll && !state.offline) showNoticePoll(poll,api,id,toast);
+    const form = content.querySelector('[data-confirm-reading]');
     if (form) bindForm(form, async () => {
       await api('/notices/' + id + '/read', 'PUT', {});
       await refresh();
@@ -358,17 +364,19 @@ function bindNotices(content, id) {
     });
     return;
   }
-  const unread = data.notices.filter(item => !item.read_at);
+  const unread = data.notices.filter(item => !item.read_at && !item.sent_only);
   const list = noticeFilter === 'all' ? data.notices : unread;
   content.innerHTML = '<div class="inbox-view">' + header('Avisos','Información de la banda',
     canManage(state.member.role) && !state.offline ? '<a class="button primary" href="#/gestion/aviso">' + icon('plus') + 'Nuevo aviso</a>' : '') +
     segment('Filtrar avisos',[['unread','Pendientes · ' + unread.length,'bell'],['all','Todos','list']],noticeFilter) +
     '<div class="stack notice-list">' + (list.length ? list.map(item => '<article class="card stack notice-card' +
-    (item.read_at ? '' : ' unread') + '">' +
+    (item.read_at || item.sent_only ? '' : ' unread') + '">' +
     '<div class="event-labels"><p class="notice-date muted">' + icon('announce') + displayTime(item.created_at) + '</p>' +
-    pill(item.read_at ? 'Lectura confirmada' : 'Lectura pendiente', item.read_at ? 'good' : 'accent') + '</div>' +
-    '<h2><a href="#/avisos/' + esc(item.id) + '">' + esc(item.title) + '</a></h2><p class="muted excerpt">' + esc(item.message) +
-    '</p><a class="button quiet event-action" href="#/avisos/' + esc(item.id) + '">Abrir aviso' + icon('right') + '</a></article>').join('') :
+    (item.sent_only ? pill('Enviado') : pill(item.read_at ? 'Lectura confirmada' : 'Lectura pendiente', item.read_at ? 'good' : 'accent')) + '</div>' +
+    '<h2><a href="#/avisos/' + esc(item.id) + '">' + esc(item.title) + '</a></h2>' +
+    (item.message ? '<p class="muted excerpt">' + esc(item.message) + '</p>' : '') +
+    (item.has_poll ? '<p>' + pill('Encuesta') + '</p>' : '') +
+    '<a class="button quiet event-action" href="#/avisos/' + esc(item.id) + '">Abrir aviso' + icon('right') + '</a></article>').join('') :
       empty(noticeFilter === 'all' ? 'Aún no hay avisos.' : 'Estás al día con tus avisos.')) + '</div></div>';
   content.querySelector('.segments').addEventListener('click', event => {
     const value = event.target.closest('button')?.dataset.value;
@@ -463,7 +471,7 @@ function updateConnectionBanner() {
 function updateNoticeCount() {
   const badge = shell.querySelector('.nav-count');
   if (!badge) return;
-  const count = state.data.notices.filter(notice => !notice.read_at).length;
+  const count = state.data.notices.filter(notice => !notice.read_at && !notice.sent_only).length;
   badge.hidden = !count;
   badge.textContent = count > 99 ? '99+' : count;
   badge.closest('a').setAttribute('aria-label', count ? 'Avisos, ' + count + ' sin leer' : 'Avisos');
@@ -516,7 +524,7 @@ async function render() {
     else if (route === 'perfil' && id === 'material') await myMaterialPage(content,context);
     else if (route === 'perfil' && id === 'notificaciones') await pushSettings(content,context);
     else if (route === 'perfil') profile(content, id);
-    else if (route === 'gestion' && id === 'aviso') composeNotice(content, context);
+    else if (route === 'gestion' && id === 'aviso') await composeNotice(content, context);
     else if (route === 'gestion' && id === 'asistencia') attendanceReportPage(content, context);
     else if (route === 'gestion' && id === 'material') await materialPage(content,context,action);
     else if (route === 'gestion' && id === 'catalogo') catalogPage(content,context);

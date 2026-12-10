@@ -34,7 +34,7 @@ npx supabase login
 npx supabase db query --remote=vsmmpccqaywetuiyhevm --read-only "SELECT to_regnamespace('calvario') AS schema, to_regclass('calvario.schema_version') AS version_table;"
 ```
 
-Si el esquema está libre, inicialízalo con `dist/piloto/edge/schema.sql`. Si ya existe, consulta `calvario.schema_version`. Para actualizar a la versión 12, haz una copia y usa el archivo `upgrade-from-vN.sql` de `dist/piloto/edge`, donde N es la versión instalada (de 1 a 11). Si ya está en la versión 12, pasa al despliegue de la función.
+Si el esquema está libre, inicialízalo con `dist/piloto/edge/schema.sql`. Si ya existe, consulta `calvario.schema_version`. Para actualizar a la versión 13, haz una copia y usa el archivo `upgrade-from-vN.sql` de `dist/piloto/edge`, donde N es la versión instalada (de 1 a 12). Si ya está en la versión 13, pasa al despliegue de la función.
 
 ```powershell
 npx supabase db query --remote=vsmmpccqaywetuiyhevm --file dist/piloto/edge/schema.sql --yes
@@ -94,7 +94,7 @@ Firebase sigue verificando el acceso con Google. Node.js aplica los permisos, si
 
 ### Migrar una base SQLite existente
 
-Detén la instancia que escribe en SQLite durante el cambio o utiliza una copia coherente del archivo de esquema 3 a 14. Prepara primero un destino vacío con `npm run db:setup`, y luego ejecuta:
+Detén la instancia que escribe en SQLite durante el cambio o utiliza una copia coherente del archivo de esquema 3 a 15. Prepara primero un destino vacío con `npm run db:setup`, y luego ejecuta:
 
 ```sh
 npm run db:import -- data/copias/antes-supabase.sqlite

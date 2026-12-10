@@ -19,7 +19,7 @@ test('Supabase usa un esquema privado y permite preparar el esquema dos veces', 
     const { anonymous, authenticated, exposed } = await db.prepare(`
       SELECT has_schema_privilege('anon','calvario','usage') AS anonymous,
         has_schema_privilege('authenticated','calvario','usage') AS authenticated,
-        to_regclass('public.members') IS NOT NULL AS exposed
+        (to_regclass('public.members') IS NOT NULL OR to_regclass('public.notice_votes') IS NOT NULL) AS exposed
     `).get();
     assert.deepEqual([anonymous,authenticated,exposed],[false,false,false]);
   } finally {
@@ -101,6 +101,9 @@ test('importa SQLite con PDF, identidad e historial y deja fuera los accesos tem
     source.prepare("INSERT INTO push_subscriptions VALUES ('old-push','https://fcm.googleapis.com/test','a','b','old-session','admin')").run();
     source.prepare("INSERT INTO notices VALUES ('notice','Aviso','Texto',?,'event','admin')").run(now);
     source.prepare("INSERT INTO inbox VALUES ('notice','admin',NULL)").run();
+    const poll = { question:'¿Cuándo?', multiple:false, options:['Lunes','Martes'] };
+    source.prepare("INSERT INTO notice_content VALUES ('notice','**Texto**',?)").run(JSON.stringify(poll));
+    source.prepare("INSERT INTO notice_votes VALUES ('notice','admin','[1]')").run();
 
     source.prepare("UPDATE files SET digest = 'incorrecto' WHERE id = 'file'").run();
     await assert.rejects(importSqlite(db,filename),/no coincide con su huella/);
@@ -115,6 +118,11 @@ test('importa SQLite con PDF, identidad e historial y deja fuera los accesos tem
     assert.equal(counts.work_recordings,1);
     assert.equal(counts.event_repertoire,1);
     assert.equal(counts.event_itineraries,1);
+    assert.equal(counts.notice_content,1);
+    assert.equal(counts.notice_votes,1);
+    const imported = await db.prepare("SELECT markup, poll, choices FROM notice_content JOIN notice_votes USING (notice_id) WHERE notice_id = 'notice'").get();
+    assert.deepEqual({ ...imported,poll:JSON.parse(imported.poll),choices:JSON.parse(imported.choices) },
+      { markup:'**Texto**',poll,choices:[1] });
     assert.deepEqual(JSON.parse((await db.prepare("SELECT content FROM event_itineraries WHERE event_id = 'event'").get()).content),itinerary);
     assert.deepEqual((await db.prepare("SELECT content FROM work_recordings WHERE work_id = 'score'").get()).content,audio);
     assert.deepEqual(await db.prepare("SELECT restricted, created_by FROM events WHERE id = 'event'").get(),

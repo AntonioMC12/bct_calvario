@@ -1,5 +1,13 @@
 # Seguimiento del desarrollo
 
+## 2026-12-10 · Tarjetas de Material y avisos con encuestas
+
+- Material. El nombre tiene hasta dos líneas visibles y el botón Ver ficha ocupa la misma columna en todas las tarjetas. El detalle conserva el nombre completo.
+- RF33–RF36. Nuevo aviso incluye negrita, cursiva, subrayado, enlaces HTTP y HTTPS y vista previa. Se guarda el contenido con formato y una versión de texto para la bandeja. La vista interpreta un conjunto cerrado de formatos sin dependencias nuevas.
+- Los avisos aceptan toda la banda o una combinación de instrumentos y cuentas concretas. Si el aviso se vincula a una convocatoria restringida, sus convocados son la selección inicial. Una selección explícita define los destinatarios del aviso. La bandeja y Web Push usan el mismo conjunto de cuentas activas, sin duplicados. Quien publica ve el aviso en Todos aunque quede fuera del envío.
+- Cada aviso admite una encuesta de respuesta única o múltiple con 2 a 10 opciones. Los destinatarios pueden cambiar su voto y ver los recuentos después de responder. Quien publica puede consultar el recuento desde el principio. La confirmación de lectura sigue siendo independiente.
+- SQLite v15, PostgreSQL v13 y caché PWA v56. Pasaron `npm run check`, 44 pruebas generales y 36 con PostgreSQL. Chromium y WebKit verificaron la alineación de Material a 320, 390 y 1100 px y el flujo de publicación, formato, destinatarios, ambos tipos de voto y lectura. Pendiente aplicar la migración y publicar.
+
 ## 2026-12-10 · Semana Santa en Calendario
 
 - RF09–RF15. El selector Mes, Lista y Semana Santa abre inicialmente la edición en curso o la próxima. La vista agrupa por día las procesiones vigentes desde el Domingo de Ramos hasta el Domingo de Resurrección, ambos incluidos según la hora de Madrid. Las flechas permiten cambiar de año y cada tarjeta abre la convocatoria. Se usan los eventos visibles para la cuenta y, sin conexión, los guardados por la app. Caché PWA v54.

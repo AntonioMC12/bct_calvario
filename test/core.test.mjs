@@ -971,3 +971,79 @@ test('el Director General asigna cargos y sus permisos respetan los destinatario
     assert.equal((await director('/management/members/'+memberId,'DELETE',{})).status,200);
   }
 });
+
+test('avisos con formato y encuesta entregan a la unión de grupos y personas y solo admiten votos de destinatarios', async () => {
+  const memberId = randomUUID();
+  const guest = client();
+  const individualId = randomUUID();
+  const individual = client();
+  const address = 'tuba-encuestas@test.invalid';
+  const individualAddress = 'clarinete-encuestas@test.invalid';
+  const hash = await hashPassword(secret);
+  const insert = db.prepare("INSERT INTO members(id,email,password,name,instrument,voice,role,status,created_at) " +
+    "VALUES (?, ?, ?, ?, ?, '', 'musician', 'active', ?)");
+  await insert.run(memberId,address,hash,'Componente de tuba','Tuba de encuestas',new Date().toISOString());
+  await insert.run(individualId,individualAddress,hash,'Componente de clarinete','Clarinete',new Date().toISOString());
+  assert.equal((await guest('/login','POST',{ email:address,password:secret })).status,200);
+  assert.equal((await individual('/login','POST',{ email:individualAddress,password:secret })).status,200);
+  const roster = (await director('/notices/audience')).data.members;
+  assert.ok(roster.some(member => member.id === memberId && member.instrument === 'Tuba de encuestas'));
+  assert.ok(roster.every(member => !Object.hasOwn(member,'email')));
+
+  const subscriptions = [memberId,individualId,ids.admin];
+  for (const id of subscriptions) await db.prepare(
+    "INSERT INTO push_subscriptions(id,endpoint,p256dh,auth,session_token,member_id) " +
+    "SELECT ?,?,'clave-de-prueba','auth-de-prueba',token,member_id FROM sessions WHERE member_id = ? ORDER BY expires DESC LIMIT 1"
+  ).run(id,'https://push.test.invalid/' + id,id);
+  const audience = { members:[memberId,individualId], instruments:['Tuba de encuestas'] };
+  const message = '**Ensayo** __el jueves__ ++a las nueve++ [Ver programa](https://example.org/programa)';
+  const input = { title:'Horario de ensayo', message, formatted:true, audience,
+    poll:{ multiple:true, question:'¿Qué días puedes asistir?', options:['Jueves','Viernes','Sábado'] } };
+  assert.equal((await director('/notices','POST',{ ...input,audience:{ members:[],instruments:[] } })).status,422);
+  assert.equal((await director('/notices','POST',{ ...input,poll:{ ...input.poll,options:['Jueves',' jueves '] } })).status,422);
+  assert.equal((await director('/notices','POST',{ ...input,poll:{ ...input.poll,options:['Jueves'] } })).status,422);
+  const created = await director('/notices','POST',input);
+  assert.equal(created.status,201,JSON.stringify(created.data));
+  const { id } = created.data;
+  const link = '/notices/' + id;
+  const notice = async send => (await send('/dashboard')).data.notices.find(item => item.id === id);
+  const delivered = await notice(individual);
+  assert.equal(delivered.markup,message);
+  assert.equal(delivered.message,'Ensayo el jueves a las nueve Ver programa');
+  assert.equal(delivered.has_poll,1);
+  assert.equal((await notice(guest)).id,id);
+  assert.equal((await notice(director)).sent_only,1);
+  assert.equal(await notice(admin),undefined);
+  const jobs = await db.prepare('SELECT subscription_id FROM push_jobs WHERE notice_id = ?').all(id);
+  assert.deepEqual(jobs.map(job => job.subscription_id).sort(),[memberId,individualId].sort());
+  assert.deepEqual((await director(link+'/receipts')).data,{ total:2,confirmed:0 });
+  assert.equal((await admin(link+'/receipts')).status,404);
+  assert.equal((await admin(link+'/read','PUT',{})).status,404);
+  assert.equal((await admin(link+'/poll')).status,404);
+  assert.equal((await admin(link+'/poll','PUT',{ choices:[0] })).status,404);
+  assert.equal((await director(link+'/poll','PUT',{ choices:[0] })).status,403);
+  assert.equal((await guest(link+'/poll')).data.results,null);
+  for (const choices of [[],[1,1],[-1],[3],['1']]) assert.equal((await guest(link+'/poll','PUT',{ choices })).status,422);
+  assert.deepEqual((await guest(link+'/poll','PUT',{ choices:[0,1] })).data.results,{ total:1,counts:[1,1,0] });
+  assert.deepEqual((await individual(link+'/poll','PUT',{ choices:[2] })).data.results,{ total:2,counts:[1,1,1] });
+  assert.deepEqual((await guest(link+'/poll','PUT',{ choices:[1] })).data.results,{ total:2,counts:[0,1,1] });
+  const tally = (await director(link+'/poll')).data;
+  assert.deepEqual(tally.results,{ total:2,counts:[0,1,1] });
+  assert.equal(tally.canVote,false);
+  assert.deepEqual(tally.choices,[]);
+  assert.equal((await notice(individual)).read_at,null);
+  assert.equal((await individual(link+'/read','PUT',{})).status,200);
+  assert.deepEqual((await director(link+'/receipts')).data,{ total:2,confirmed:1 });
+
+  const single = await director('/notices','POST',{ title:'Día definitivo', audience:{ members:[individualId],instruments:[] },
+    poll:{ multiple:false, question:'¿Qué día prefieres?', options:['Jueves','Viernes'] } });
+  assert.equal(single.status,201,JSON.stringify(single.data));
+  const singlePoll = '/notices/' + single.data.id + '/poll';
+  assert.equal((await individual(singlePoll,'PUT',{ choices:[0,1] })).status,422);
+  assert.deepEqual((await individual(singlePoll,'PUT',{ choices:[1] })).data.choices,[1]);
+
+  assert.equal((await director('/management/members/'+memberId,'DELETE',{})).status,200);
+  assert.deepEqual((await director(link+'/poll')).data.results,{ total:1,counts:[0,0,1] });
+  assert.equal((await director('/management/members/'+individualId,'DELETE',{})).status,200);
+  await db.prepare('DELETE FROM push_subscriptions WHERE id = ?').run(ids.admin);
+});

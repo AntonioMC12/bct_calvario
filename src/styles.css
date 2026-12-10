@@ -335,11 +335,41 @@ a.row:hover { background: var(--paper); }
 .notice-event-preview h2 { font-size: 1rem; overflow-wrap: anywhere; }
 .notice-event-preview .event-meta { gap: .35rem; }
 .notice-event-preview .event-action { justify-content: space-between; }
-.notice-receipts { margin-top: 1rem; }
+.notice-receipts, .notice-poll { margin-top: 1rem; }
+.notice-composer > form, .notice-composer > .stack { min-width: 0; }
+.notice-toolbar { display: flex; flex-wrap: wrap; gap: .4rem; }
+.notice-toolbar .button { min-height: 44px; padding: .5rem .65rem; }
+.notice-link-fields { background: var(--inset); border-radius: 12px; padding: .75rem; }
+.notice-option { display: grid; grid-template-columns: minmax(0,1fr) auto; align-items: end; gap: .4rem; }
+.notice-option:has(> label:only-child) { grid-template-columns: minmax(0,1fr); }
+.notice-results { border-top: 1px solid var(--line); padding-top: .75rem; overflow-wrap: anywhere; }
+.notice-results ul { list-style: none; margin: 0; padding: 0; }
+.notice-results li { display: flex; justify-content: space-between; gap: .75rem; padding: .5rem 0; border-bottom: 1px solid var(--line); }
+.notice-results li strong { flex-shrink: 0; }
+.notice-poll legend { overflow-wrap: anywhere; max-width: 100%; }
+.notice-poll .choice { overflow-wrap: anywhere; }
+.notice-poll .choice input { flex-shrink: 0; }
 .catalog-tools { display: grid; gap: .8rem; max-width: 520px; }
 .material-view { gap: 1.5rem; }
 .material-view > .page-head, .material-view .section-head { margin-bottom: 0; }
 .material-view .section-head { flex-wrap: wrap; }
+.inventory-card { display: grid; grid-template-columns: auto minmax(0,1fr) auto; align-items: center; gap: .65rem .8rem; }
+.inventory-card h2 {
+  grid-column: 2 / -1;
+  font-size: 1rem;
+  line-height: 1.3;
+  overflow: hidden;
+  overflow-wrap: anywhere;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  text-wrap: initial;
+}
+.inventory-card .tile { block-size: 2.6rem; inline-size: 2.6rem; }
+.inventory-card .inventory-stock { grid-column: 1 / 3; min-width: 0; }
+.inventory-stock p { font-size: .85rem; margin-bottom: .35rem; }
+.inventory-stock .pill { font-size: .72rem; white-space: normal; }
+.inventory-card .section-action { grid-column: 3; justify-self: end; white-space: nowrap; padding-inline: .65rem; }
 .material-view .material-filters { max-width: none; align-items: end; grid-template-columns: minmax(0,2fr) minmax(0,1fr); }
 @media (max-width: 540px) {
   .material-view > .page-head { align-items: flex-start; }

@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { body, HttpError, json, requireThat, text } from './http.mjs';
 import { checkPassword, endSession, expiredCookie, getMember, hashPassword, sessionCookie, startSession, tokenHash } from './security.mjs';
-import { attendanceReport, calendarFile, cancelEvent, eventAudience, eventById, eventDetail, eventList, visibleEvent, notify, saveEvent, saveIntention, savePresence, sendDueReminders } from './events.mjs';
+import { attendanceReport, calendarFile, cancelEvent, eventAudience, eventDetail, eventList, visibleEvent, saveEvent, saveIntention, savePresence, sendDueReminders } from './events.mjs';
 import { attendanceRoles, canManage, canManageEvents, canManageMaterial, eventRoles, managementRoles,
   materialRoles, repertoireRoles } from '../src/roles.js';
 import { catalog, saveWork, servePdf, approveScore, approveScores, discardScore, exportScores, uploadPdf } from './music.mjs';
@@ -14,6 +14,7 @@ import { transaction } from './store.mjs';
 import { createAccountMail } from './account-mail.mjs';
 import { authenticateWithGoogle } from './google.mjs';
 import { subscribe, unsubscribe } from './push.mjs';
+import { noticeAudience, pollDetail, publishNotice, voteInPoll } from './notices.mjs';
 
 const pdfLimit = 7_100_000;
 const eventBodyLimit = 500_000;
@@ -50,10 +51,17 @@ async function dashboard(db, member) {
   await sendDueReminders(db);
   const [notices,events,works,options] = await Promise.all([
     db.prepare(`
-      SELECT n.id, n.title, n.message, n.created_at, n.event_id, i.read_at
-      FROM notices n JOIN inbox i ON i.notice_id = n.id
-      WHERE i.member_id = ? ORDER BY n.created_at DESC, n.id DESC
-    `).all(member.id),
+      WITH visible AS (
+        SELECT notice_id AS id, read_at, 0 AS sent_only FROM inbox WHERE member_id = ?
+        UNION ALL
+        SELECT n.id, CAST(NULL AS TEXT), 1 FROM notices n JOIN notice_content c ON c.notice_id = n.id
+          WHERE n.author_id = ? AND NOT EXISTS (SELECT 1 FROM inbox i WHERE i.notice_id = n.id AND i.member_id = ?)
+      )
+      SELECT n.id, n.title, n.message, n.created_at, n.event_id, v.read_at, v.sent_only, c.markup,
+        CASE WHEN c.poll IS NULL THEN 0 ELSE 1 END AS has_poll
+      FROM visible v JOIN notices n ON n.id = v.id LEFT JOIN notice_content c ON c.notice_id = n.id
+      ORDER BY n.created_at DESC, n.id DESC
+    `).all(member.id, canManage(member.role) ? member.id : null, member.id),
     eventList(db, member),
     catalog(db, member),
     catalogValues(db),
@@ -332,27 +340,29 @@ export function createApi(db, { sendMail, accountClock, google, push, publicSite
 
     if (method === 'GET' && pathname === '/api/notices/audience') {
       requireThat(canManage(member.role),403,'Tu perfil no puede consultar los destinatarios.');
-      const result = await db.prepare("SELECT count(*) AS total FROM members WHERE status = 'active' AND email IS NOT NULL").get();
-      return json(response,200,result);
+      const members = await noticeAudience(db);
+      return json(response,200,{ members, total:members.length });
     }
     if (method === 'POST' && pathname === '/api/notices') {
-      const input = await inputFor(managementRoles);
-      const title = text(input.title, 120, 'Asunto', true);
-      const message = text(input.message, 4000, 'Mensaje', true);
-      const event = text(input.eventId,64,'Convocatoria');
-      const id = await transaction(db,async () => {
-        if (event) await eventById(db,event);
-        return await notify(db,title,message,event || null,member.id);
-      });
+      const id = await publishNotice(db,member.id,await inputFor(managementRoles));
       return json(response, 201, { id });
+    }
+    route = pathname.match(/^\/api\/notices\/([\w-]+)\/poll$/);
+    if (route && method === 'GET') return json(response,200,await pollDetail(db,route[1],member));
+    if (route && method === 'PUT') {
+      const { choices } = await inputFor();
+      return json(response,200,await voteInPoll(db,route[1],member,choices));
     }
     route = pathname.match(/^\/api\/notices\/([\w-]+)\/receipts$/);
     if (route && method === 'GET') {
       requireThat(canManage(member.role),403,'Tu perfil no puede consultar las lecturas.');
       const counts = await db.prepare(`
         SELECT count(i.member_id) AS total, count(i.read_at) AS confirmed
-        FROM notices n LEFT JOIN inbox i ON i.notice_id = n.id WHERE n.id = ? GROUP BY n.id
-      `).get(route[1]);
+        FROM notices n LEFT JOIN inbox i ON i.notice_id = n.id WHERE n.id = ?
+          AND (n.author_id = ? OR EXISTS (SELECT 1 FROM inbox mine WHERE mine.notice_id = n.id AND mine.member_id = ?)
+            OR NOT EXISTS (SELECT 1 FROM notice_content c WHERE c.notice_id = n.id))
+        GROUP BY n.id
+      `).get(route[1],member.id,member.id);
       requireThat(counts,404,'Aviso no encontrado.');
       return json(response,200,counts);
     }
