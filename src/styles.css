@@ -212,6 +212,13 @@ svg { display: block; }
 .recording-actions { display: flex; flex-wrap: wrap; align-items: flex-start; gap: .55rem; }
 .recording-player audio { width: min(100%, 20rem); }
 .recording-player:has(audio:not([hidden])) { flex: 1 1 100%; }
+.practice-speed { display: flex; align-items: center; gap: .55rem; margin-top: .5rem; }
+.practice-speed select { width: auto; }
+.score-audio { gap: .6rem; padding: .8rem; border: 1px solid var(--line); border-radius: 12px; background: var(--inset); }
+.score-audio > .button { justify-self: start; }
+.score-audio audio { display: block; }
+.score-audio-correction summary { cursor: pointer; }
+.score-audio-correction form { margin-top: .6rem; }
 .repertoire-picker { max-height: 18rem; overflow: auto; }
 .event-side { gap: inherit; }
 .queue { margin-top: .75rem; }

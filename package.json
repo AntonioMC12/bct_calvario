@@ -11,6 +11,7 @@
     "start": "node --env-file-if-exists=.env scripts/serve.mjs",
     "dev": "node --env-file-if-exists=.env --watch scripts/serve.mjs",
     "demo": "node scripts/demo.mjs",
+    "score-audio": "node --env-file-if-exists=.env scripts/score-audio-worker.mjs",
     "account": "node --env-file-if-exists=.env scripts/account.mjs",
     "backup": "node --env-file-if-exists=.env scripts/backup.mjs",
     "db:setup": "node --env-file-if-exists=.env scripts/database.mjs setup",

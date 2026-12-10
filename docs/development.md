@@ -1,5 +1,11 @@
 # Seguimiento del desarrollo
 
+## 2026-12-10 · Audio de práctica desde partituras PDF
+
+- RF25–RF32. Dirección y repertorio pueden enviar una partitura publicada a la cola. El conversor externo ejecuta Audiveris y MuseScore y guarda un borrador por versión del PDF. El editor puede escuchar, descargar MusicXML, sustituir el audio, aprobar o retirar la pista. Los músicos acceden según las reglas de instrumento y voz del PDF y pueden ajustar la velocidad.
+- Las conversiones se ejecutan fuera de la API. El proceso solo atiende una tarea a la vez y recupera las tareas abandonadas al vencer su reserva. SQLite v16, PostgreSQL v14 y caché PWA v59. La configuración y el comando del proceso están en el README.
+- Pasaron `npm run check`, 45 pruebas generales y 37 con PostgreSQL. Con un PDF musical ficticio se verificó la conversión real a MusicXML y MP3, el comando de procesamiento de una tarea y el recorrido en Chromium desde Repertorio hasta la reproducción como músico. Queda pendiente instalar y configurar el proceso del piloto, aplicar PostgreSQL v14 y desplegar.
+
 ## 2026-12-10 · Resultados visuales de las encuestas
 
 - RF33–RF36. Los resultados incluyen una barra, el porcentaje de participantes y el recuento por opción. Las respuestas propias se identifican con texto. En selección múltiple, el porcentaje de cada opción se calcula sobre el total de personas que votaron.

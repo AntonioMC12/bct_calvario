@@ -4,7 +4,7 @@ import { digest } from './security.mjs';
 const newTables = ['material_items','material_loans','catalog_values'];
 const tables = ['members','events','intentions','presence','notices','inbox','formations','templates',
   'works','files','google_identities','audit',...newTables,'material_requests','event_members','work_recordings','event_repertoire','event_itineraries',
-  'notice_content','notice_votes'];
+  'notice_content','notice_votes','score_audio'];
 const sessionTables = ['sessions','account_tokens','push_subscriptions','push_jobs'];
 
 function columns(statement) {
@@ -21,8 +21,8 @@ export async function importSqlite(destination,filename) {
   try {
     source.exec('BEGIN');
     const { user_version: version } = source.prepare('PRAGMA user_version').get();
-    if (version < 3 || version > 15) {
-      throw new Error('Usa una copia de SQLite con una versión de esquema entre 3 y 15.');
+    if (version < 3 || version > 16) {
+      throw new Error('Usa una copia de SQLite con una versión de esquema entre 3 y 16.');
     }
     if (source.prepare('PRAGMA foreign_key_check').get()) throw new Error('La copia SQLite contiene relaciones no válidas.');
     return await destination.transaction(async () => {
@@ -40,6 +40,7 @@ export async function importSqlite(destination,filename) {
         if (version < 13 && ['work_recordings','event_repertoire'].includes(table)) continue;
         if (table === 'event_itineraries' && version < 14) continue;
         if (version < 15 && ['notice_content','notice_votes'].includes(table)) continue;
+        if (table === 'score_audio' && version < 16) continue;
         if (table === 'material_requests' && version < 8) continue;
         if (version < 5 && newTables.includes(table)) continue;
         const select = source.prepare('SELECT * FROM ' + table);
@@ -57,6 +58,9 @@ export async function importSqlite(destination,filename) {
           if (table === 'work_recordings' && row.content !== null) {
             if (digest(row.content) !== row.digest) throw new Error('Un audio de origen no coincide con su huella.');
             row.content = Buffer.from(row.content);
+          }
+          if (table === 'score_audio') {
+            for (const column of ['content','musicxml']) if (row[column] !== null) row[column] = Buffer.from(row[column]);
           }
           await insert.run(...names.map(name => row[name]));
           counts[table]++;

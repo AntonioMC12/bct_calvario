@@ -11,19 +11,25 @@ import { canManageEvents, canManageRepertoire } from '../src/roles.js';
 import { samePart } from '../src/parts.js';
 import { transaction } from './store.mjs';
 
+export const isCurrentScore = `f.approved = 1 AND NOT EXISTS
+  (SELECT 1 FROM files newer WHERE newer.replaces_id = f.id AND newer.approved = 1)`;
 const archived = `CASE WHEN EXISTS (SELECT 1 FROM files newer WHERE newer.replaces_id = f.id AND newer.approved = 1)
   THEN 1 ELSE 0 END AS archived`;
 
 const currentScore = file => file.approved && !file.archived;
-const scoreAllowed = (file, member) => canManageRepertoire(member.role) || (currentScore(file) && samePart(file, member));
+export const scoreAllowed = (file, member) => canManageRepertoire(member.role) || (currentScore(file) && samePart(file, member));
 
 export async function catalog(db, member) {
   const management = canManageRepertoire(member.role);
   const scores = await db.prepare(`
-    SELECT f.id, f.work_id, f.name, f.instrument, f.voice, f.approved, f.replaces_id, length(f.content) AS bytes, ${archived}
-    FROM files f WHERE f.work_id IS NOT NULL AND (f.approved = 1 OR ? = 1)
+    SELECT f.id, f.work_id, f.name, f.instrument, f.voice, f.approved, f.replaces_id, length(f.content) AS bytes, ${archived},
+      CASE WHEN a.status = 'published' OR ? = 1 THEN a.status ELSE NULL END AS audio_status,
+      CASE WHEN ? = 1 THEN a.revision ELSE NULL END AS audio_revision,
+      CASE WHEN ? = 1 AND a.musicxml IS NOT NULL THEN 1 ELSE 0 END AS audio_has_musicxml
+    FROM files f LEFT JOIN score_audio a ON a.file_id = f.id
+    WHERE f.work_id IS NOT NULL AND (f.approved = 1 OR ? = 1)
     ORDER BY f.instrument, f.voice, f.name, f.id
-  `).all(Number(management));
+  `).all(...Array(4).fill(Number(management)));
   const byWork = Map.groupBy(scores.filter(file => scoreAllowed(file,member)), file => file.work_id);
   const works = await listWorks(db);
   return works

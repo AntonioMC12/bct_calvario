@@ -7,6 +7,8 @@ import { createAppServer } from '../scripts/serve.mjs';
 import { samplePdf } from '../scripts/sample-pdf.mjs';
 import { localMinute, madridInstant } from '../src/time.js';
 import { sendDueReminders } from '../server/events.mjs';
+import { claimScoreAudio, finishScoreAudio, scoreAudioLeaseMs } from '../server/score-audio.mjs';
+import { processScoreAudio } from '../scripts/score-audio-worker.mjs';
 import { unzipSync } from 'fflate';
 
 const { db,close } = await testStore();
@@ -119,6 +121,65 @@ test('dos cuentas de Dirección gestionan comunicados y consultan acuses agregad
   assert.deepEqual((await admin(link+'/receipts')).data,{ total:audience.data.total, confirmed:0 });
   for (let i = 0; i < 2; i++) assert.equal((await musician(link+'/read','PUT',{})).status,200);
   assert.deepEqual((await director(link+'/receipts')).data,{ total:audience.data.total, confirmed:1 });
+});
+
+test('el audio de una partitura se revisa antes de publicarse y aplica los permisos y la versión del PDF', async () => {
+  const { data:work } = await director('/works','POST',{ title:'Marcha de audio',authors:'Autoría de prueba' });
+  const pdf = { name:'parte.pdf',instrument:'Corneta',voice:'Primera',content:samplePdf().toString('base64') };
+  const uploaded = await director('/works/' + work.id + '/scores','POST',pdf);
+  assert.equal(uploaded.status,201);
+  const file = '/files/' + uploaded.data.id;
+  const audio = file + '/audio';
+  const status = async send => (await send('/dashboard')).data.works.find(item => item.id === work.id)?.scores[0];
+  assert.equal((await director(audio+'/generate','POST',{})).status,404);
+  assert.equal((await director(file+'/approve','PUT',{})).status,200);
+  assert.equal((await musician(audio+'/generate','POST',{})).status,403);
+  const requests = await Promise.all([director(audio+'/generate','POST',{}),admin(audio+'/generate','POST',{})]);
+  assert.deepEqual(requests.map(result => result.status),[202,202]);
+  assert.equal((await status(director)).audio_status,'queued');
+  assert.equal((await status(musician)).audio_status,null);
+  const stamp = Date.now();
+  const first = await claimScoreAudio(db,stamp);
+  assert.equal(first.id,uploaded.data.id);
+  assert.equal(await claimScoreAudio(db,stamp),null);
+  const recovered = await claimScoreAudio(db,stamp + scoreAudioLeaseMs);
+  assert.notEqual(first.revision,recovered.revision);
+  assert.equal((await finishScoreAudio(db,first,null)).changes,0);
+  assert.equal((await finishScoreAudio(db,recovered,null)).changes,1);
+  assert.equal((await status(director)).audio_status,'failed');
+  assert.equal((await director(audio+'/generate','POST',{ revision:recovered.revision })).status,202);
+
+  const sample = Buffer.from('49443303000000000000fffb9064','hex');
+  const musicxml = Buffer.from('MusicXML de prueba');
+  assert.equal(await processScoreAudio(db,async content => {
+    assert.deepEqual(Buffer.from(content),samplePdf());
+    return { audio:sample, musicxml };
+  }),true);
+  const draft = await status(director);
+  assert.equal(draft.audio_status,'review');
+  assert.equal((await director(audio)).type,'audio/mpeg');
+  assert.equal((await director(audio+'/musicxml')).type,'application/vnd.recordare.musicxml');
+  assert.equal((await musician(audio)).status,404);
+  assert.equal((await musician(audio+'/musicxml')).status,404);
+  assert.equal((await director(audio+'/publish','POST',{ revision:recovered.revision })).status,409);
+  const wav = Buffer.from('524946462600000057415645666d74201000000001000100401f0000803e00000200100064617461020000000000','hex');
+  assert.equal((await director(audio+'/replace','POST',{ revision:draft.audio_revision,name:'correccion.wav',content:wav.toString('base64') })).status,200);
+  const corrected = await status(director);
+  assert.equal((await director(audio+'/publish','POST',{ revision:corrected.audio_revision })).status,200);
+  assert.equal((await status(musician)).audio_status,'published');
+  assert.deepEqual((await musician(audio)).data,new Uint8Array(wav));
+  assert.equal((await client()(audio)).status,401);
+  const published = await status(director);
+  assert.equal((await director(audio+'/withdraw','POST',{ revision:published.audio_revision })).status,200);
+  assert.equal((await musician(audio)).status,404);
+  const withdrawn = await status(director);
+  assert.equal((await director(audio+'/publish','POST',{ revision:withdrawn.audio_revision })).status,200);
+
+  const replacement = await director(file+'/replace','POST',{ ...pdf, content:samplePdf('Nueva edición').toString('base64') });
+  assert.equal(replacement.status,201);
+  assert.equal((await director('/files/' + replacement.data.id + '/approve','PUT',{})).status,200);
+  assert.equal((await musician(audio)).status,404);
+  assert.equal((await director(audio)).status,404);
 });
 
 test('un miembro sin cuenta cuenta en la presencia y conserva su historial al causar baja', async () => {

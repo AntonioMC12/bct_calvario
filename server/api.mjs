@@ -15,6 +15,7 @@ import { createAccountMail } from './account-mail.mjs';
 import { authenticateWithGoogle } from './google.mjs';
 import { subscribe, unsubscribe } from './push.mjs';
 import { noticeAudience, pollDetail, publishNotice, voteInPoll } from './notices.mjs';
+import { changeScoreAudio, serveScoreAudio } from './score-audio.mjs';
 
 const pdfLimit = 7_100_000;
 const eventBodyLimit = 500_000;
@@ -392,6 +393,15 @@ export function createApi(db, { sendMail, accountClock, google, push, publicSite
     if (method === 'PUT' && pathname === '/api/scores/approve') {
       const { ids } = await inputFor(repertoireRoles,360000);
       return json(response,200,await approveScores(db,member,ids));
+    }
+    route = pathname.match(/^\/api\/files\/([\w-]+)\/audio(?:\/(generate|publish|withdraw|discard|replace|musicxml))?$/);
+    if (route) {
+      const [,id,action] = route;
+      if (method === 'GET' && (!action || action === 'musicxml')) return await serveScoreAudio(db,member,id,response,action === 'musicxml');
+      if (method === 'POST' && action && action !== 'musicxml') {
+        const input = await inputFor(repertoireRoles,action === 'replace' ? recordingBodyLimit : undefined);
+        return json(response,action === 'generate' ? 202 : 200,await changeScoreAudio(db,member,id,action,input));
+      }
     }
     route = pathname.match(/^\/api\/files\/([\w-]+)(?:\/(approve|replace))?$/);
     if (route) {

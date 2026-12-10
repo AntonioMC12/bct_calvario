@@ -4,7 +4,7 @@ import { requireThat, text } from './http.mjs';
 import { digest } from './security.mjs';
 import { transaction } from './store.mjs';
 
-const maxAudioBytes = 12 * 1024 ** 2;
+export const maxAudioBytes = 12 * 1024 ** 2;
 const maxAudioBase64 = 4 * Math.ceil(maxAudioBytes / 3);
 export const recordingBodyLimit = maxAudioBase64 + 6000;
 
@@ -30,7 +30,7 @@ function youtubeLink(input) {
   return 'https://www.youtube.com/watch?v=' + video;
 }
 
-function audioContent(input) {
+export function audioContent(input) {
   const name = text(input.name,180,'Archivo de audio',true);
   requireThat(typeof input.content === 'string' && input.content.length <= maxAudioBase64,422,'Selecciona un audio de hasta 12 MB.');
   const content = Buffer.from(input.content,'base64');
@@ -69,6 +69,10 @@ export async function saveRecording(db, actor, id, input) {
 export async function serveRecording(db, id, response) {
   const audio = await db.prepare('SELECT audio_mime, content FROM work_recordings WHERE work_id = ? AND content IS NOT NULL').get(id);
   requireThat(audio,404,'Esta obra no tiene grabación.');
+  sendAudio(response,audio);
+}
+
+export function sendAudio(response,audio) {
   response.writeHead(200,{
     'Content-Type':audio.audio_mime,
     'Content-Length':audio.content.length,
