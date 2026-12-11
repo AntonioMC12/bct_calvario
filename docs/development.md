@@ -2,6 +2,10 @@
 
 - Publicación v75 en GitHub Pages (47c196a) y Supabase. Se verificaron los recursos públicos, la salud de la API y el rechazo de la confirmación de lectura sin sesión.
 
+## 2026-12-11 · Botón de cierre del visor
+
+- «Cerrar» queda centrado dentro del botón del visor. Caché PWA v76. Pasaron `npm run check` y 48 pruebas generales. Chromium y WebKit verificaron el centrado y el cierre. Pendiente de publicación.
+
 ## 2026-12-11 · Acciones de partitura y convocatorias por WhatsApp
 
 - RF25–RF32. Se retiraron el conversor de PDF a audio, su cola de trabajo activa, las rutas de API, los controles y la configuración. Las migraciones históricas se conservan para respetar el historial de esquema y los datos existentes. Las grabaciones subidas a cada obra siguen disponibles.

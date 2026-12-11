@@ -986,7 +986,7 @@ dialog .actions { justify-content: flex-end; }
 .pdf-viewer.expanded .pdf-viewer-head { padding-inline-start: 4rem; }
 .pdf-viewer-head > div { min-width: 0; overflow-wrap: anywhere; }
 .pdf-viewer-head h2 { font-size: 1rem; }
-.pdf-viewer-head .button { flex-shrink: 0; }
+.pdf-viewer-head .button { flex-shrink: 0; min-width: 6rem; justify-content: center; }
 .pdf-toolbar { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: .5rem; padding: .5rem; border-bottom: 1px solid var(--line); }
 .pdf-toolbar-group { display: flex; align-items: center; gap: .15rem; min-width: 0; }
 .pdf-toolbar :is(.pdf-pagination,.pdf-zoom) { background: var(--ivory); padding: 2px; border-radius: 12px; }
