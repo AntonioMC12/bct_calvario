@@ -3,7 +3,7 @@ import { area, attendanceBadge, back, bindForm, button, dateOnly, dayKey, displa
 import { canManage, canManageEvents, canTakeAttendance } from './roles.js';
 import { bindRecordings, recordingControls } from './recordings.js';
 import { showEventItinerary } from './event-itinerary.js';
-import { holyWeekDates } from './time.js';
+import { canRespondToEvent, holyWeekDates } from './time.js';
 
 const today = () => dayKey(new Date());
 let selected = today();
@@ -14,15 +14,14 @@ const rollManager = state => !state.offline && canTakeAttendance(state.member.ro
 const eventHref = id => '#/calendario/' + id;
 
 function whatsappEventLink(event, places) {
-  const url = new URL('./',document.baseURI);
-  url.hash = eventHref(encodeURIComponent(event.id));
-  const message = [
+  const summary = [
     (event.cancelled ? 'Evento cancelado · ' : '') + event.title,
     fullDate(event.starts) + ' · ' + timeRange(event) + ' (hora de Madrid)',
     places,
     event.meeting ? 'Punto de encuentro: ' + event.meeting : '',
   ].filter(Boolean).join('\n');
-  return 'https://wa.me/?text=' + encodeURIComponent(message + '\n\nVer convocatoria en Calvario: ' + url.href);
+  const message = [summary,event.description?.trim()].filter(Boolean).join('\n\n');
+  return 'https://wa.me/?text=' + encodeURIComponent(message);
 }
 
 function changeMonth(direction) {
@@ -151,7 +150,9 @@ export async function eventPage(content, ctx, id, action) {
       ctx.networkFailure(error);
     }
   }
-  const open = !event.cancelled && Date.parse(event.starts) > Date.now();
+  const at = Date.now();
+  const beforeStart = Date.parse(event.starts) > at;
+  const open = canRespondToEvent(event,at);
 
   if (action === 'responder') {
     if (event.invited !== 0) return respond(content,ctx,event,open);
@@ -171,7 +172,7 @@ export async function eventPage(content, ctx, id, action) {
       if (event.cancelled || !event.roll_call) {
         content.insertAdjacentHTML('beforeend',empty(event.cancelled ?
           'La convocatoria está cancelada.' : 'La lista de presencia se activa al editar este evento.'));
-      } else if (open) {
+      } else if (beforeStart) {
         content.insertAdjacentHTML('beforeend','<section class="card stack"><h2>La lista se abre al comenzar</h2><p class="muted">' +
           displayTime(event.starts) + ' · Hora de Madrid</p></section>');
       } else {
@@ -189,6 +190,7 @@ export async function eventPage(content, ctx, id, action) {
   const map = encodeURIComponent([event.location,event.town].filter(Boolean).join(', '));
   const responses = (counts.yes ?? 0) + ' asistirán · ' + (counts.no ?? 0) + ' no asistirán · ' + (counts.unset ?? 0) + ' sin confirmar';
   const canEdit = !state.offline && canManageEvents(state.member.role) && !event.cancelled;
+  const canShare = canManage(state.member.role);
   const repertoire = detail?.repertoire ?? [];
   const itinerary = event.type === 'Procesión' ? detail?.itinerary : null;
   const itineraryPanel = itinerary ? '<section class="stack event-itinerary" aria-labelledby="event-itinerary-heading">' +
@@ -198,7 +200,7 @@ export async function eventPage(content, ctx, id, action) {
     '<div class="event-map"><iframe title="Mapa de ' + esc(places) + '" width="400" height="230" ' +
     'loading="lazy" referrerpolicy="no-referrer" src="https://www.google.com/maps?q=' + map +
     '&amp;output=embed&amp;hl=es"></iframe></div>';
-  const rollAction = !rollManager(state) || event.cancelled || !event.roll_call ? '' : open ?
+  const rollAction = !rollManager(state) || event.cancelled || !event.roll_call ? '' : beforeStart ?
     '<div class="event-roll-status">' + icon('clock') + '<div><strong>Pasar lista</strong>' +
     '<p>Se abre a las <time datetime="' + esc(event.starts) + '">' + displayHour(event.starts) + '</time></p></div></div>' :
     '<a class="button primary event-roll-action" href="' + href + '/pasar-lista">' + icon('clipboard') + 'Pasar lista</a>';
@@ -210,7 +212,7 @@ export async function eventPage(content, ctx, id, action) {
       (pending.error ? '<p>' + esc(pending.error) + '</p>' : '') +
       button('Retirar cambio local','secondary','id="discard"') + '</div>' : '') +
     (event.reason ? '<p class="muted pre">Motivo privado: ' + esc(event.reason) + '</p>' : '') +
-    '<p class="event-description muted">' + icon('clock') + (event.invited === 0 ? 'No estás convocado a este evento.' : open ? 'Puedes responder hasta el inicio del evento.' :
+    '<p class="event-description muted">' + icon('clock') + (event.invited === 0 ? 'No estás convocado a este evento.' : open ? 'Puedes responder hasta que termine el día de inicio del evento (hora de Madrid).' :
       'Las respuestas están cerradas para este evento.') + '</p>' +
     (open && event.invited !== 0 ? '<a class="button primary event-action" href="' + href + '/responder"><span>' + icon('clipboard') +
       ((pending && !pending.error ? pending.value : event.intention) === 'unset' ? 'Responder asistencia' : 'Cambiar intención') +
@@ -229,12 +231,12 @@ export async function eventPage(content, ctx, id, action) {
       (event.location && event.town ? '<p class="muted">' + esc(event.town) + '</p>' : '') + '</div></div>' : '') +
     (event.meeting ? '<div class="info-line"><span class="tile">' + icon('compass') + '</span><div><strong>Punto de encuentro</strong>' +
       '<p class="muted pre">' + esc(event.meeting) + '</p></div></div>' : '') + '</div>' +
-    '<div class="event-location-actions">' +
-      '<a class="button section-action event-whatsapp" href="' + esc(whatsappEventLink(event,places)) +
-      '" target="_blank" rel="noopener noreferrer">' + icon('share') + 'Compartir por WhatsApp</a>' +
+    (canShare || map || detail ? '<div class="event-location-actions">' +
+      (canShare ? '<a class="button section-action event-whatsapp" href="' + esc(whatsappEventLink(event,places)) +
+        '" target="_blank" rel="noopener noreferrer">' + icon('share') + 'Compartir por WhatsApp</a>' : '') +
       (map ? '<a class="button secondary" target="_blank" rel="noopener noreferrer" href="https://www.google.com/maps/search/?api=1&amp;query=' +
         map + '">' + icon('compass') + 'Abrir en mapas</a>' : '') +
-      (detail ? '<a class="button quiet" href="/api/events/' + id + '/calendar">' + icon('calendario') + 'Exportar .ics</a>' : '') + '</div>' +
+      (detail ? '<a class="button quiet" href="/api/events/' + id + '/calendar">' + icon('calendario') + 'Exportar .ics</a>' : '') + '</div>' : '') +
     (detail ? '<p class="event-description muted">La exportación crea una copia. Consulta aquí los cambios posteriores.</p>' : '') +
     (itinerary ? attendancePanel + itineraryPanel : mapPanel) +
     '</section><div class="stack event-side">' + (itinerary ? '' : attendancePanel) +
@@ -321,14 +323,24 @@ function attendees(content, members, showSummary) {
 }
 
 function summary(members) {
-  const groups = Map.groupBy(members, member => [member.instrument,member.voice].filter(Boolean).join(' · ') || 'Sin instrumento');
-  return '<details class="card"><summary>Resumen por instrumento y voz</summary><div class="report-scroll"><table><thead><tr>' +
-    ['Instrumento y voz','Asistirán','No asistirán','Sin confirmar','Presentes','No presentes','Sin registrar']
-      .map(label => '<th scope="col">' + label + '</th>').join('') + '</tr></thead><tbody>' +
-    [...groups].map(([key, rows]) => '<tr><th scope="row">' + esc(key) + '</th>' +
-      ['yes','no','unset'].map(value => '<td>' + rows.filter(row => row.intention === value).length + '</td>').join('') +
-      ['present','absent','unset'].map(value => '<td>' + rows.filter(row => row.presence === value).length + '</td>').join('') +
-      '</tr>').join('') + '</tbody></table></div></details>';
+  const groups = Map.groupBy(members, member => JSON.stringify([member.instrument || '',member.voice || '']));
+  const compare = new Intl.Collator('es',{ numeric:true }).compare;
+  const entries = [...groups].map(([key, rows]) => ({ part:JSON.parse(key),rows }))
+    .sort((a,b) => compare(a.part[0] || 'Sin instrumento',b.part[0] || 'Sin instrumento') || compare(a.part[1],b.part[1]));
+  const metrics = (label, rows, key, statuses) => '<div class="attendee-metrics"><h4>' + label + '</h4><dl>' +
+    statuses.map(([value, name, tone]) => '<div class="' + tone + '"><dt>' + name + '</dt><dd>' +
+      rows.filter(row => row[key] === value).length + '</dd></div>').join('') + '</dl></div>';
+  return '<details class="card attendee-summary"><summary><span>Resumen por instrumento y voz</span>' +
+    icon('right') + '</summary>' + (entries.length ? '<div class="attendee-summary-grid">' + entries.map(
+      ({ part:[instrumentName,voice],rows }) => '<section class="attendee-part"><header><h3>' +
+      esc(instrumentName || 'Sin instrumento') + '</h3>' +
+      (voice ? '<p class="muted">' + esc(voice) + '</p>' : '') + '</header>' +
+      metrics('Intención',rows,'intention',[
+        ['yes','Asistirán','positive'],['no','No asistirán','negative'],['unset','Sin confirmar','pending'],
+      ]) +
+      metrics('Presencia real',rows,'presence',[
+        ['present','Presentes','positive'],['absent','No presentes','negative'],['unset','Sin registrar','pending'],
+      ]) + '</section>').join('') + '</div>' : '<p class="muted">No hay componentes en esta convocatoria.</p>') + '</details>';
 }
 
 function rollCall(content, ctx, event, members) {
