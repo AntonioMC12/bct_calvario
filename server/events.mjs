@@ -14,18 +14,22 @@ export async function eventAudience(db) {
   return db.prepare("SELECT id, name, instrument, voice FROM members WHERE status = 'active' ORDER BY name, id").all();
 }
 
-async function saveAudience(db, eventId, audience) {
+export function resolveAudience(roster, audience) {
   requireThat(Array.isArray(audience?.members) && audience.members.length <= 1000 &&
     Array.isArray(audience?.instruments) && audience.instruments.length <= 1000, 422, 'Los destinatarios no son válidos.');
   const ids = new Set(audience.members.map(value => text(value,64,'Componente',true)));
   const instruments = new Set(audience.instruments.map(value => text(value,80,'Instrumento',true)));
-  const roster = await eventAudience(db);
   const activeIds = new Set(roster.map(member => member.id));
   const activeInstruments = new Set(roster.map(member => member.instrument));
   requireThat([...ids].every(id => activeIds.has(id)) && [...instruments].every(group => activeInstruments.has(group)),
-  422, 'Algún destinatario ya no está disponible. Vuelve a abrir la convocatoria.');
+  422, 'Algún destinatario ya no está disponible. Vuelve a abrir el formulario.');
   const selected = roster.filter(member => ids.has(member.id) || instruments.has(member.instrument));
   requireThat(selected.length, 422, 'Selecciona al menos un miembro o un grupo de instrumentos.');
+  return selected;
+}
+
+async function saveAudience(db, eventId, audience) {
+  const selected = resolveAudience(await eventAudience(db),audience);
   const insert = db.prepare('INSERT INTO event_members(event_id, member_id) VALUES (?, ?)');
   for (const member of selected) await insert.run(eventId,member.id);
 }
@@ -34,10 +38,17 @@ export async function audit(db, actor, action, target) {
   await db.prepare('INSERT INTO audit(actor_id, action, target, created_at) VALUES (?, ?, ?, ?)').run(actor, action, target, now());
 }
 
-export async function notify(db, title, message, event = null, author = null) {
+export async function notify(db, title, message, event = null, author = null, publication) {
   const id = randomUUID();
   return transaction(db, async () => {
     await db.prepare('INSERT INTO notices VALUES (?, ?, ?, ?, ?, ?)').run(id, title, message, now(), event, author);
+    if (publication) await db.prepare('INSERT INTO notice_content(notice_id, markup, poll, kind) VALUES (?, ?, ?, ?)')
+      .run(id,publication.markup ?? null,publication.poll ? JSON.stringify(publication.poll) : null,publication.kind ?? 'message');
+    if (publication?.recipients) {
+      const insert = db.prepare('INSERT INTO inbox(notice_id, member_id) VALUES (?, ?)');
+      for (const member of publication.recipients) await insert.run(id,member.id);
+      return id;
+    }
     await db.prepare(`
       INSERT INTO inbox(notice_id, member_id)
       SELECT ?, m.id FROM members m WHERE m.status = 'active' AND m.email IS NOT NULL

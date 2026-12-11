@@ -194,3 +194,67 @@ test('Web Push protege las suscripciones, reintenta y conserva la lectura indepe
   assert.equal((await db.prepare('SELECT count(*) AS n FROM push_jobs').get()).n,0);
   assert.equal((await one('/push')).status,401);
 });
+
+test('las nuevas solicitudes avisan solo a Dirección General y actualizan los pendientes', async () => {
+  const admin = browser(), director = browser(), musician = browser(), musicalDirector = browser();
+  await db.prepare("UPDATE members SET role = 'musical_director' WHERE id = 'another'").run();
+  const clients = { admin,director,member:musician,another:musicalDirector };
+  const bindings = {};
+  const sent = [];
+  const worker = createPushWorker(db,async (_subscription,payload) => sent.push(payload));
+  try {
+    for (const [member,client] of Object.entries(clients)) {
+      assert.equal((await signIn(client,member)).status,200);
+      const enrolled = await client('/push','POST',{
+        endpoint:'https://fcm.googleapis.com/fcm/send/requests-' + member,
+        keys:{ p256dh:pair.getPublicKey().toString('base64url'),auth:randomBytes(16).toString('base64url') },
+      });
+      assert.equal(enrolled.status,200);
+      bindings[member] = enrolled.data.id;
+    }
+    const requestCount = '/management/request-count';
+    const initial = (await admin(requestCount)).data.pending;
+    const accessNotices = async client => (await client('/dashboard')).data.notices
+      .filter(notice => notice.kind === 'access_request');
+    const existing = new Set((await accessNotices(admin)).map(notice => notice.id));
+    const applicant = browser();
+    const request = { name:'Alta ficticia',email:'alta@test.invalid',password,instrument:'Corneta',voice:'' };
+    assert.equal((await applicant('/request-access','POST',request)).status,201);
+    const { member:pending } = (await applicant('/session')).data;
+    assert.equal(pending.needsEmailVerification,true);
+    assert.equal((await applicant('/request-access','POST',request)).status,409);
+    const issued = (await accessNotices(admin)).filter(notice => !existing.has(notice.id));
+    assert.equal(issued.length,1);
+    const [notice] = issued;
+    assert.equal(notice.title,'Nueva solicitud de acceso');
+    assert.doesNotMatch(notice.message,/Alta ficticia|alta@test/);
+    assert.ok((await accessNotices(director)).some(item => item.id === notice.id));
+    assert.equal((await accessNotices(musician)).length,0);
+    assert.equal((await accessNotices(musicalDirector)).length,0);
+    assert.equal((await musician(requestCount)).status,403);
+    assert.equal((await musicalDirector(requestCount)).status,403);
+    assert.equal((await applicant(requestCount)).status,403);
+    assert.equal((await director(requestCount)).data.pending,initial + 1);
+    await worker.drain();
+    assert.deepEqual(sent.splice(0).sort((a,b) => a.binding.localeCompare(b.binding)),
+      [bindings.admin,bindings.director].sort().map(binding => ({ notice:notice.id,binding,kind:'access_request' })));
+    assert.equal((await admin('/requests/' + pending.id,'PUT',{ status:'rejected' })).status,200);
+    assert.equal((await director(requestCount)).data.pending,initial);
+
+    const token = identity('access-request','alta-google@test.invalid');
+    const googleApplicant = browser();
+    assert.equal((await google(googleApplicant,token,'register',{ name:'Alta Google',instrument:'Corneta' })).status,200);
+    const googleNotice = (await accessNotices(admin)).find(item => !existing.has(item.id) && item.id !== notice.id);
+    assert.ok(googleNotice);
+    await db.prepare("UPDATE members SET role = 'musical_director' WHERE id = 'director'").run();
+    assert.equal((await director(requestCount)).status,403);
+    assert.equal((await accessNotices(director)).length,0);
+    assert.equal((await director('/notices/' + googleNotice.id + '/read','PUT',{})).status,404);
+    await worker.drain();
+    assert.deepEqual(sent,[{ notice:googleNotice.id,binding:bindings.admin,kind:'access_request' }]);
+  } finally {
+    await db.prepare("UPDATE members SET role = 'director' WHERE id = 'director'").run();
+    await db.prepare("UPDATE members SET role = 'musician' WHERE id = 'another'").run();
+    for (const client of Object.values(clients)) await client('/logout','POST',{});
+  }
+});

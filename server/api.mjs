@@ -1,12 +1,12 @@
 import { randomUUID } from 'node:crypto';
 import { body, HttpError, json, requireThat, text } from './http.mjs';
 import { checkPassword, endSession, expiredCookie, getMember, hashPassword, sessionCookie, startSession, tokenHash } from './security.mjs';
-import { attendanceReport, calendarFile, cancelEvent, eventAudience, eventById, eventDetail, eventList, visibleEvent, notify, saveEvent, saveIntention, savePresence, sendDueReminders } from './events.mjs';
+import { attendanceReport, calendarFile, cancelEvent, eventAudience, eventDetail, eventList, visibleEvent, saveEvent, saveIntention, savePresence, sendDueReminders } from './events.mjs';
 import { attendanceRoles, canManage, canManageEvents, canManageMaterial, eventRoles, managementRoles,
   materialRoles, repertoireRoles } from '../src/roles.js';
 import { catalog, saveWork, servePdf, approveScore, approveScores, discardScore, exportScores, uploadPdf } from './music.mjs';
 import { listWorks, recordingBodyLimit, saveRecording, serveRecording } from './recordings.mjs';
-import { deleteMember, grantDirector, setMemberRole, deactivateMember, reviewMember, saveMember } from './members.mjs';
+import { deleteMember, grantDirector, setMemberRole, deactivateMember, pendingAccessRequests, reviewMember, saveMember } from './members.mjs';
 import { changeMaterial, materialDirectory, saveMaterial, personalMaterial, requestMaterial, resolveMaterialRequest } from './material.mjs';
 import { validateMusicalSelection, catalogValues, removeCatalogValue, saveCatalogValue } from './catalog-values.mjs';
 import { formation, saveFormation, saveTemplate } from './formations.mjs';
@@ -14,6 +14,9 @@ import { transaction } from './store.mjs';
 import { createAccountMail } from './account-mail.mjs';
 import { authenticateWithGoogle } from './google.mjs';
 import { subscribe, unsubscribe } from './push.mjs';
+import { noticeAudience, notifyAccessRequest, pollDetail, publishNotice, voteInPoll } from './notices.mjs';
+import { changeScoreAudio, serveScoreAudio } from './score-audio.mjs';
+import { personalProfile, profileBodyLimit, savePersonalProfile } from './profile.mjs';
 
 const pdfLimit = 7_100_000;
 const eventBodyLimit = 500_000;
@@ -48,17 +51,29 @@ function password(value, min) {
 
 async function dashboard(db, member) {
   await sendDueReminders(db);
-  const [notices,events,works,options] = await Promise.all([
+  const director = canManage(member.role);
+  const [notices,events,works,options,profile,requests] = await Promise.all([
     db.prepare(`
-      SELECT n.id, n.title, n.message, n.created_at, n.event_id, i.read_at
-      FROM notices n JOIN inbox i ON i.notice_id = n.id
-      WHERE i.member_id = ? ORDER BY n.created_at DESC, n.id DESC
-    `).all(member.id),
+      WITH visible AS (
+        SELECT notice_id AS id, read_at, 0 AS sent_only FROM inbox WHERE member_id = ?
+        UNION ALL
+        SELECT n.id, CAST(NULL AS TEXT), 1 FROM notices n JOIN notice_content c ON c.notice_id = n.id
+          WHERE n.author_id = ? AND NOT EXISTS (SELECT 1 FROM inbox i WHERE i.notice_id = n.id AND i.member_id = ?)
+      )
+      SELECT n.id, n.title, n.message, n.created_at, n.event_id, v.read_at, v.sent_only, c.markup, c.kind,
+        CASE WHEN c.poll IS NULL THEN 0 ELSE 1 END AS has_poll
+      FROM visible v JOIN notices n ON n.id = v.id LEFT JOIN notice_content c ON c.notice_id = n.id
+      WHERE COALESCE(c.kind, 'message') <> 'access_request' OR ? = 'director'
+      ORDER BY n.created_at DESC, n.id DESC
+    `).all(member.id, director ? member.id : null, member.id, member.role),
     eventList(db, member),
     catalog(db, member),
     catalogValues(db),
+    db.prepare('SELECT profile_photo, profile_nickname FROM members WHERE id = ?').get(member.id),
+    director ? pendingAccessRequests(db) : null,
   ]);
-  return { member, events, notices, works, catalogValues:options, updatedAt: now() };
+  return { member:{ ...member, ...profile }, events, notices, works, catalogValues:options,
+    ...(requests ? { pendingAccessRequests:requests.pending } : {}), updatedAt: now() };
 }
 
 export function createApi(db, { sendMail, accountClock, google, push, publicSite, background, allowManualRequests = false } = {}) {
@@ -144,11 +159,14 @@ export function createApi(db, { sendMail, accountClock, google, push, publicSite
         await validateMusicalSelection(db,instrument,voice);
         const hash = await hashPassword(secret);
         id = randomUUID();
-        const inserted = await db.prepare(`
-          INSERT INTO members(id, email, password, name, instrument, voice, created_at, requires_email_verification)
-          VALUES (?, ?, ?, ?, ?, ?, ?, ?) ON CONFLICT(email) DO NOTHING
-        `).run(id, address, hash, name, instrument, voice, now(),accountMail ? 1 : 0);
-        requireThat(inserted.changes, 409, 'Ya existe una cuenta con este correo. Prueba a iniciar sesión.');
+        await transaction(db, async () => {
+          const inserted = await db.prepare(`
+            INSERT INTO members(id, email, password, name, instrument, voice, created_at, requires_email_verification)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?) ON CONFLICT(email) DO NOTHING
+          `).run(id, address, hash, name, instrument, voice, now(),accountMail ? 1 : 0);
+          requireThat(inserted.changes, 409, 'Ya existe una cuenta con este correo. Prueba a iniciar sesión.');
+          await notifyAccessRequest(db);
+        });
         if (accountMail) await accountMail.issue({ id, email: address }, 'verify', publicSite ?? expectedOrigin);
       } else {
         const match = await db.prepare('SELECT id, password FROM members WHERE email = ? AND password_enabled = 1').get(address);
@@ -184,6 +202,14 @@ export function createApi(db, { sendMail, accountClock, google, push, publicSite
     }
 
     if (method === 'GET' && pathname === '/api/dashboard') return json(response, 200, await dashboard(db, member));
+    if (method === 'GET' && pathname === '/api/management/request-count') {
+      requireThat(canManage(member.role),403,'Tu perfil no puede consultar las solicitudes.');
+      return json(response,200,await pendingAccessRequests(db));
+    }
+    if (pathname === '/api/profile') {
+      if (method === 'GET') return json(response,200,await personalProfile(db,member.id));
+      if (method === 'PUT') return json(response,200,await savePersonalProfile(db,member.id,await inputFor(null,profileBodyLimit)));
+    }
     if (method === 'POST' && pathname === '/api/reports/attendance') {
       return json(response, 200, await attendanceReport(db, await inputFor(attendanceRoles)));
     }
@@ -332,35 +358,41 @@ export function createApi(db, { sendMail, accountClock, google, push, publicSite
 
     if (method === 'GET' && pathname === '/api/notices/audience') {
       requireThat(canManage(member.role),403,'Tu perfil no puede consultar los destinatarios.');
-      const result = await db.prepare("SELECT count(*) AS total FROM members WHERE status = 'active' AND email IS NOT NULL").get();
-      return json(response,200,result);
+      const members = await noticeAudience(db);
+      return json(response,200,{ members, total:members.length });
     }
     if (method === 'POST' && pathname === '/api/notices') {
-      const input = await inputFor(managementRoles);
-      const title = text(input.title, 120, 'Asunto', true);
-      const message = text(input.message, 4000, 'Mensaje', true);
-      const event = text(input.eventId,64,'Convocatoria');
-      const id = await transaction(db,async () => {
-        if (event) await eventById(db,event);
-        return await notify(db,title,message,event || null,member.id);
-      });
+      const id = await publishNotice(db,member.id,await inputFor(managementRoles));
       return json(response, 201, { id });
+    }
+    route = pathname.match(/^\/api\/notices\/([\w-]+)\/poll$/);
+    if (route && method === 'GET') return json(response,200,await pollDetail(db,route[1],member));
+    if (route && method === 'PUT') {
+      const { choices } = await inputFor();
+      return json(response,200,await voteInPoll(db,route[1],member,choices));
     }
     route = pathname.match(/^\/api\/notices\/([\w-]+)\/receipts$/);
     if (route && method === 'GET') {
       requireThat(canManage(member.role),403,'Tu perfil no puede consultar las lecturas.');
       const counts = await db.prepare(`
         SELECT count(i.member_id) AS total, count(i.read_at) AS confirmed
-        FROM notices n LEFT JOIN inbox i ON i.notice_id = n.id WHERE n.id = ? GROUP BY n.id
-      `).get(route[1]);
+        FROM notices n LEFT JOIN inbox i ON i.notice_id = n.id WHERE n.id = ?
+          AND (n.author_id = ? OR EXISTS (SELECT 1 FROM inbox mine WHERE mine.notice_id = n.id AND mine.member_id = ?)
+            OR NOT EXISTS (SELECT 1 FROM notice_content c WHERE c.notice_id = n.id))
+        GROUP BY n.id
+      `).get(route[1],member.id,member.id);
       requireThat(counts,404,'Aviso no encontrado.');
       return json(response,200,counts);
     }
     route = pathname.match(/^\/api\/notices\/([\w-]+)\/read$/);
     if (route && method === 'PUT') {
       await inputFor();
-      const result = await db.prepare('UPDATE inbox SET read_at = coalesce(read_at, ?) WHERE notice_id = ? AND member_id = ?')
-        .run(now(), route[1], member.id);
+      const result = await db.prepare(`
+        UPDATE inbox SET read_at = coalesce(read_at, ?) WHERE notice_id = ? AND member_id = ?
+          AND (? = 'director' OR NOT EXISTS (
+            SELECT 1 FROM notice_content c WHERE c.notice_id = inbox.notice_id AND c.kind = 'access_request'
+          ))
+      `).run(now(), route[1], member.id, member.role);
       requireThat(result.changes, 404, 'Aviso no encontrado.');
       return json(response, 200, {});
     }
@@ -382,6 +414,15 @@ export function createApi(db, { sendMail, accountClock, google, push, publicSite
     if (method === 'PUT' && pathname === '/api/scores/approve') {
       const { ids } = await inputFor(repertoireRoles,360000);
       return json(response,200,await approveScores(db,member,ids));
+    }
+    route = pathname.match(/^\/api\/files\/([\w-]+)\/audio(?:\/(generate|publish|withdraw|discard|replace|musicxml))?$/);
+    if (route) {
+      const [,id,action] = route;
+      if (method === 'GET' && (!action || action === 'musicxml')) return await serveScoreAudio(db,member,id,response,action === 'musicxml');
+      if (method === 'POST' && action && action !== 'musicxml') {
+        const input = await inputFor(repertoireRoles,action === 'replace' ? recordingBodyLimit : undefined);
+        return json(response,action === 'generate' ? 202 : 200,await changeScoreAudio(db,member,id,action,input));
+      }
     }
     route = pathname.match(/^\/api\/files\/([\w-]+)(?:\/(approve|replace))?$/);
     if (route) {

@@ -19,7 +19,7 @@ test('Supabase usa un esquema privado y permite preparar el esquema dos veces', 
     const { anonymous, authenticated, exposed } = await db.prepare(`
       SELECT has_schema_privilege('anon','calvario','usage') AS anonymous,
         has_schema_privilege('authenticated','calvario','usage') AS authenticated,
-        to_regclass('public.members') IS NOT NULL AS exposed
+        (to_regclass('public.members') IS NOT NULL OR to_regclass('public.notice_votes') IS NOT NULL) AS exposed
     `).get();
     assert.deepEqual([anonymous,authenticated,exposed],[false,false,false]);
   } finally {
@@ -79,7 +79,8 @@ test('importa SQLite con PDF, identidad e historial y deja fuera los accesos tem
     const hash = await hashPassword(password);
     user.run('musician','musico@example.invalid',hash,'Músico','musician',now);
     user.run('admin','admin@example.invalid',hash,'Dirección','director',now);
-    source.prepare("UPDATE members SET reviewed_by = 'admin' WHERE id = 'musician'").run();
+    source.prepare("UPDATE members SET reviewed_by = 'admin', profile_given_name = 'Músico', profile_nickname = ? WHERE id = 'musician'")
+      .run('Apodo ficticio');
     source.prepare("INSERT INTO events(id,title,type,starts,ends,location,town,meeting,description) VALUES ('event','Procesión','Procesión',?,?,'','','','')")
       .run(now,new Date(Date.now() + 3600000).toISOString());
     const itinerary = { trazado:{ type:'LineString',coordinates:[[-4.36,37.55],[-4.359,37.551]] },etapas:[] };
@@ -92,6 +93,9 @@ test('importa SQLite con PDF, identidad e historial y deja fuera los accesos tem
     source.prepare("INSERT INTO event_repertoire VALUES ('event','score',0)").run();
     source.prepare(`INSERT INTO files(id,work_id,name,instrument,voice,content,digest,approved)
       VALUES ('file','score','partitura.pdf','Corneta','',?,?,1)`).run(score,digest(score));
+    const musicxml = Buffer.from('MusicXML de prueba');
+    source.prepare(`INSERT INTO score_audio(file_id,status,revision,updated_at,audio_mime,content,musicxml)
+      VALUES ('file','published','revision',?,'audio/wav',?,?)`).run(now,audio,musicxml);
     source.prepare("INSERT INTO material_items(id,code,name,category,condition,notes) VALUES ('material','MAT-01','Tuba ficticia','Instrumentos','usable','')").run();
     source.prepare("INSERT INTO material_requests(id,item_id,member_id,created_at) VALUES ('request','material','musician',?)").run(now);
     source.prepare("INSERT INTO google_identities VALUES ('subject','firebase-uid','musician')").run();
@@ -101,6 +105,9 @@ test('importa SQLite con PDF, identidad e historial y deja fuera los accesos tem
     source.prepare("INSERT INTO push_subscriptions VALUES ('old-push','https://fcm.googleapis.com/test','a','b','old-session','admin')").run();
     source.prepare("INSERT INTO notices VALUES ('notice','Aviso','Texto',?,'event','admin')").run(now);
     source.prepare("INSERT INTO inbox VALUES ('notice','admin',NULL)").run();
+    const poll = { question:'¿Cuándo?', multiple:false, options:['Lunes','Martes'] };
+    source.prepare("INSERT INTO notice_content(notice_id, markup, poll) VALUES ('notice','**Texto**',?)").run(JSON.stringify(poll));
+    source.prepare("INSERT INTO notice_votes VALUES ('notice','admin','[1]')").run();
 
     source.prepare("UPDATE files SET digest = 'incorrecto' WHERE id = 'file'").run();
     await assert.rejects(importSqlite(db,filename),/no coincide con su huella/);
@@ -109,12 +116,21 @@ test('importa SQLite con PDF, identidad e historial y deja fuera los accesos tem
 
     const counts = await importSqlite(db,filename);
     assert.equal(counts.members,2);
+    assert.equal((await db.prepare("SELECT profile_nickname FROM members WHERE id = 'musician'").get()).profile_nickname,'Apodo ficticio');
     assert.equal(counts.files,1);
     assert.equal(counts.intentions,1);
     assert.equal(counts.event_members,1);
     assert.equal(counts.work_recordings,1);
     assert.equal(counts.event_repertoire,1);
     assert.equal(counts.event_itineraries,1);
+    assert.equal(counts.score_audio,1);
+    const importedAudio = await db.prepare("SELECT content, musicxml FROM score_audio WHERE file_id = 'file'").get();
+    assert.deepEqual(importedAudio,{ content:audio, musicxml });
+    assert.equal(counts.notice_content,1);
+    assert.equal(counts.notice_votes,1);
+    const imported = await db.prepare("SELECT markup, poll, choices FROM notice_content JOIN notice_votes USING (notice_id) WHERE notice_id = 'notice'").get();
+    assert.deepEqual({ ...imported,poll:JSON.parse(imported.poll),choices:JSON.parse(imported.choices) },
+      { markup:'**Texto**',poll,choices:[1] });
     assert.deepEqual(JSON.parse((await db.prepare("SELECT content FROM event_itineraries WHERE event_id = 'event'").get()).content),itinerary);
     assert.deepEqual((await db.prepare("SELECT content FROM work_recordings WHERE work_id = 'score'").get()).content,audio);
     assert.deepEqual(await db.prepare("SELECT restricted, created_by FROM events WHERE id = 'event'").get(),

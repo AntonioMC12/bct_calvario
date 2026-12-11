@@ -56,7 +56,7 @@ export function crearRutaAerea(map, visible, etapaActual, tramos, tema) {
     curvas.forEach(curva => completa.addPath(curva));
     ctx.shadowColor = tema.acento;
     ctx.shadowBlur = 10;
-    ctx.strokeStyle = '#211b22';
+    ctx.strokeStyle = tema.borde;
     ctx.lineWidth = 7.5;
     ctx.stroke(completa);
     ctx.shadowBlur = 0;

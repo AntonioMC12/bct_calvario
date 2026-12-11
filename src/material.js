@@ -65,11 +65,14 @@ export async function materialPage(content, ctx, id) {
     });
     target.innerHTML = visible.length ? Array.from(Map.groupBy(visible,item => item.category)).sort(([a],[b]) => a.localeCompare(b,'es')).map(([category,group]) =>
       '<section class="stack">' + sectionTitle(category) + group.map(item => {
-      const loan = history.get(item.id)?.find(loan => !loan.returned_at);
-      return '<article class="card member-card"><div class="member-heading"><span class="tile">' + icon('grid') +
-        '</span><div><h2>' + esc(item.name) + '</h2><p class="muted">' + esc(item.category) + '</p>' +
-        '<p class="muted">' + availableCount(item,history.get(item.id) ?? []) + ' disponibles · ' + item.quantity + ' en total</p>' + availability(item,loan,availableCount(item,history.get(item.id) ?? [])) + '</div></div>' +
-        actionLink('Ver ficha',root + '/' + item.id) + '</article>';
+      const loans = history.get(item.id) ?? [];
+      const loan = loans.find(entry => !entry.returned_at);
+      const available = availableCount(item,loans);
+      return '<article class="card inventory-card"><span class="tile" aria-hidden="true">' + icon('grid') +
+        '</span><h2 title="' + esc(item.name) + '">' + esc(item.name) + '</h2>' +
+        '<div class="inventory-stock"><p class="muted">' + available + ' de ' + item.quantity + ' disponibles</p>' +
+        availability(item,loan,available) + '</div><a class="button secondary section-action" aria-label="Ver ficha de ' + esc(item.name) +
+        '" href="' + root + '/' + esc(item.id) + '">Ver ficha' + icon('right') + '</a></article>';
     }).join('') + '</section>').join('') : empty('No hay material con esos filtros.');
   }
   query.oninput = status.onchange = draw;

@@ -1,5 +1,91 @@
 # Seguimiento del desarrollo
 
+## 2026-12-11 · Etiquetas equivalentes de las partituras
+
+- RF25–RF32. El repertorio, las descargas y el acceso sin conexión reconocen variantes de una voz dentro del mismo instrumento, como `1°`, `Voz 1` y `Primera`, o `Trompeta 1ª A` y `Primera A`. Se conservan las diferencias de parte como A, B y Acordes y la asignación de los PDF con la voz en blanco. Caché PWA v66.
+- En el piloto se encontraron dos PDF vigentes de Bombardino etiquetados con ordinales y 25 con la voz en blanco. También hay un PDF de Corneta con la etiqueta Trompeta 2ª pendiente de revisar. Las pruebas de permisos cubren el catálogo, los enlaces directos y el ZIP. Chromium y WebKit verificaron el atril ficticio de Trompeta y la distinción entre las partes A y B. Queda pendiente publicar la corrección.
+
+## 2026-12-11 · Avisos de nuevas solicitudes de acceso
+
+- RF01–RF08 y RF33–RF36. Las altas por correo o Google crean un aviso privado para las cuentas activas de Dirección General en la misma transacción de la solicitud. El push reutiliza la cola existente y llega a los dispositivos suscritos. La notificación abre el aviso y desde él se puede ir a Solicitudes. El aviso y el push muestran textos genéricos.
+- Perfil y Gestión resaltan Solicitudes mientras haya pendientes. El contador incluye las solicitudes cuyo correo aún debe confirmarse y se actualiza al volver a la pantalla y periódicamente mientras está visible. La lectura del aviso y la resolución de la solicitud son independientes.
+- SQLite v18, esquema Calvario de PostgreSQL v16 y caché PWA v65. Pasaron `npm run check`, 47 pruebas generales y 39 con PostgreSQL. Chromium y WebKit verificaron el indicador, el aviso y la aprobación con datos ficticios. El envío del push y su apertura se verificaron con un proveedor simulado.
+- Piloto publicado con `a801475` en la API y `f90affd` en GitHub Pages. Se guardó una copia privada antes de migrar al esquema 16. Se verificaron la API, la protección del contador, la tarea programada de push y la versión v65 servida por Pages. En la comprobación de producción aún no había dispositivos suscritos para Dirección General. [Despliegue de Pages](https://github.com/AntonioMC12/bct_calvario/actions/runs/48759361785)
+
+## 2026-12-11 · Pantalla de entrada sin desplazamiento
+
+- RF01–RF04 y RF41. Se aumenta la separación de los campos en Iniciar sesión y Solicitar acceso. El encabezado y la disposición de controles se adaptan a pantallas bajas y al modo horizontal para que los formularios de entrada ocupen una sola pantalla. En horizontal y a poca altura, los errores aparecen en la zona de la imagen para mantener accesibles los botones. El ajuste se publicó en la caché PWA v65.
+- Chromium y WebKit verificaron el inicio de sesión, el envío de solicitudes, la entrada al alta con Google y los errores sin desplazamiento, incluidos formatos de 320 × 480 y 568 × 320 px. En Chromium se comprobaron también los márgenes de seguridad simulados.
+
+## 2026-12-11 · Edición del perfil personal
+
+- RF05–RF08 y CP01. En Perfil → Ajustes y cuenta → Editar perfil, cada miembro puede guardar su nombre, apellidos, apodo, teléfono y dirección, y cargar, sustituir o quitar la foto. Los nombres existentes se mantienen completos hasta que el miembro los separe. La dirección y el teléfono se consultan desde la cuenta del titular y quedan fuera de la caché sin conexión.
+- La foto usa el avatar del perfil y de la navegación. El navegador recorta la imagen a un formato cuadrado y guarda una miniatura JPEG de hasta 256 px. La API solo permite editar el perfil de la cuenta activa y valida el tamaño y formato de la miniatura. SQLite v17, esquema Calvario de PostgreSQL v15 y caché PWA v63.
+- Pasaron `npm run check`, 46 pruebas generales y 38 con PostgreSQL. Chromium y WebKit verificaron el formulario a 320, 390 y 1200 px, la persistencia, la cancelación y la retirada de la foto.
+- Se aplicó `upgrade-from-v14.sql` en Supabase tras guardar una copia privada del esquema y los datos. Se verificaron la versión 15, los seis campos del perfil y la conservación de las fichas.
+- Se desplegó `calvario-api` con los cambios de `4dc64ac`. El control de salud y la ruta de sesión devuelven HTTP 200, la comprobación CORS del perfil devuelve HTTP 204 y la consulta sin sesión devuelve HTTP 401.
+- Se publicó la PWA en GitHub Pages (`997bd21`). El despliegue terminó correctamente. Se verificaron en la web pública la caché v63, la ruta de edición de perfil, el recurso de carga de fotos y el estado de la API.
+
+## 2026-12-11 · Ajustes de cuenta en Perfil
+
+- RF05–RF08 y CP01. Se retiran Actualizar datos y Acceso con Google de Perfil. Cerrar sesión pasa a ocupar todo el ancho de su fila. La sincronización automática y la entrada con Google para las cuentas vinculadas siguen disponibles. Caché PWA v62.
+- Pasaron `npm run check` y las 45 pruebas generales. Chromium verificó Perfil a 320, 390 y 1200 px, el enlace anterior, el cierre de sesión y el acceso con Google simulado.
+
+## 2026-12-11 · Cabecera de Inicio
+
+- RF09–RF15. El nombre Calvario y la fecha comparten fila cuando hay espacio y pasan a dos líneas con fechas largas. Se retira el lema de Inicio. La tarjeta del próximo evento aparece 70 px más arriba a 390 px. Caché PWA v61.
+- Pasaron `npm run check` y las 45 pruebas generales. Chromium verificó el diseño a 320, 390 y 1200 px, una fecha larga en modo oscuro y los accesos a Calendario y a la convocatoria.
+
+## 2026-12-11 · Cabecera de la ficha del evento
+
+- RF09–RF15. El tipo y la acción Editar comparten una fila. El título dispone de todo el ancho de la tarjeta y la descripción queda justo debajo del encabezado cuando se muestra. Caché PWA v60.
+- Pasaron `npm run check` y las 45 pruebas generales. En Chromium se comprobó la ficha a 320, 390 y 1200 px, el título largo, el tema oscuro, la edición, el acceso a la lista y la respuesta de asistencia como músico.
+
+## 2026-12-10 · Audio de práctica desde partituras PDF
+
+- RF25–RF32. Dirección y repertorio pueden enviar una partitura publicada a la cola. El conversor externo ejecuta Audiveris y MuseScore y guarda un borrador por versión del PDF. El editor puede escuchar, descargar MusicXML, sustituir el audio, aprobar o retirar la pista. Los músicos acceden según las reglas de instrumento y voz del PDF y pueden ajustar la velocidad.
+- Las conversiones se ejecutan fuera de la API. El proceso solo atiende una tarea a la vez y recupera las tareas abandonadas al vencer su reserva. SQLite v16, PostgreSQL v14 y caché PWA v59. La configuración y el comando del proceso están en el README.
+- Pasaron `npm run check`, 45 pruebas generales y 37 con PostgreSQL. Con un PDF musical ficticio se verificó la conversión real a MusicXML y MP3, el comando de procesamiento de una tarea y el recorrido en Chromium desde Repertorio hasta la reproducción como músico.
+- Publicado en GitHub Pages (`9a3deb8`) y Supabase. Se respaldaron los datos, se verificó el esquema privado v14 y se comprobó la API. El recorrido con las herramientas reales se repitió en la web publicada usando una base aislada. Para procesar solicitudes reales queda pendiente ejecutar el conversor en un equipo o servidor con conexión privada a Supabase. [Despliegue de Pages](https://github.com/AntonioMC12/bct_calvario/actions/runs/48614720015)
+
+## 2026-12-10 · Resultados visuales de las encuestas
+
+- RF33–RF36. Los resultados incluyen una barra, el porcentaje de participantes y el recuento por opción. Las respuestas propias se identifican con texto. En selección múltiple, el porcentaje de cada opción se calcula sobre el total de personas que votaron.
+- Caché PWA v58. Pasaron `npm run check` y las 44 pruebas generales. Chromium y WebKit verificaron los estados sin votos, con respuesta única y múltiple, el cambio de voto, el tema oscuro y la lectura de resultados en móvil. La versión publicada superó en Chromium las comprobaciones de encuestas y del orden de la ficha con datos ficticios. La API de producción respondió al control de salud. [Despliegue de Pages](https://github.com/AntonioMC12/bct_calvario/actions/runs/48597161987)
+
+## 2026-12-10 · Orden del itinerario en la ficha de procesión
+
+- RF09–RF15. Cuando hay itinerario, la ficha muestra los datos de la convocatoria, Mi asistencia y el visor. El mapa de ubicación pasa a un bloque inferior. Las fichas sin recorrido mantienen su orden habitual.
+- Pasaron `npm run check` y las 44 pruebas generales. Chromium verificó el orden a 320, 390 y 1200 px, el acceso a responder asistencia y la apertura de fichas sin itinerario o sin ubicación desde Calendario. El ajuste forma parte de la caché PWA v58.
+
+## 2026-12-10 · Tarjetas de Material y avisos con encuestas
+
+- Material. El nombre tiene hasta dos líneas visibles y el botón Ver ficha ocupa la misma columna en todas las tarjetas. El detalle conserva el nombre completo.
+- RF33–RF36. Nuevo aviso incluye negrita, cursiva, subrayado, enlaces HTTP y HTTPS y vista previa. Se guarda el contenido con formato y una versión de texto para la bandeja. La vista interpreta un conjunto cerrado de formatos sin dependencias nuevas.
+- Los avisos aceptan toda la banda o una combinación de instrumentos y cuentas concretas. Si el aviso se vincula a una convocatoria restringida, sus convocados son la selección inicial. Una selección explícita define los destinatarios del aviso. La bandeja y Web Push usan el mismo conjunto de cuentas activas, sin duplicados. Quien publica ve el aviso en Todos aunque quede fuera del envío.
+- Cada aviso admite una encuesta de respuesta única o múltiple con 2 a 10 opciones. Los destinatarios pueden cambiar su voto y ver los recuentos después de responder. Quien publica puede consultar el recuento desde el principio. La confirmación de lectura sigue siendo independiente.
+- SQLite v15, PostgreSQL v13 y caché PWA v56. Pasaron `npm run check`, 44 pruebas generales y 36 con PostgreSQL. Chromium y WebKit verificaron la alineación de Material a 320, 390 y 1100 px y el flujo de publicación, formato, destinatarios, ambos tipos de voto y lectura. Publicado en GitHub Pages (fb7e696) y Supabase. Se respaldó la base de datos, se verificó el esquema privado v13 y la API respondió al control de salud. La web publicada superó el recorrido de Material y Avisos en Chromium con una API aislada y datos ficticios. [Despliegue de Pages](https://github.com/AntonioMC12/bct_calvario/actions/runs/48594456797)
+
+## 2026-12-10 · Tamaño del mapa de ubicación de la convocatoria
+
+- RF09–RF15. El mapa de Google se muestra en un marco propio. El borde queda fuera del área de dibujo, que conserva al menos 200 px de altura en móvil. El ajuste forma parte de la caché PWA v58.
+- En la revisión inicial pasaron `npm run check` y las 43 pruebas generales. Con la dirección de la parroquia de Nueva Carteya, Chromium y WebKit mostraron el mapa completo a 320 px y al pasar a horizontal. El recorte de la captura original fue intermitente.
+
+## 2026-12-10 · Semana Santa en Calendario
+
+- RF09–RF15. El selector Mes, Lista y Semana Santa abre inicialmente la edición en curso o la próxima. La vista agrupa por día las procesiones vigentes desde el Domingo de Ramos hasta el Domingo de Resurrección, ambos incluidos según la hora de Madrid. Las flechas permiten cambiar de año y cada tarjeta abre la convocatoria. Se usan los eventos visibles para la cuenta y, sin conexión, los guardados por la app. Caché PWA v54.
+- Pasaron `npm run check` y las 43 pruebas generales. Publicado en GitHub Pages (`3112569`). En Chromium a 320 px se verificaron en la web publicada, con datos de prueba aislados, los límites en hora de Madrid, la agrupación, el acceso a la convocatoria, el cambio de año y las vistas Mes y Lista. [Despliegue de Pages](https://github.com/AntonioMC12/bct_calvario/actions/runs/48588175530)
+
+## 2026-12-10 · Apertura y colores del visor de itinerarios
+
+- RF09–RF15. El mapa abre en Aéreo cuando hay ortofoto y centra la cámara en la salida. El primer punto se destaca en el mapa y en la lista. Si el itinerario no tiene una etapa en el primer vértice, el visor muestra un marcador de salida. Los controles y la lista toman los colores del tema de Calvario, y el trazado usa el rojo de la marca con un borde marfil. Caché PWA v53.
+- Pasaron `npm run check` y las 42 pruebas generales. Publicado en GitHub Pages (`f6f9bc6`). En Chromium a 390 px se comprobó en la web publicada, con datos de prueba aislados, la apertura en Aéreo y la selección de la salida con las 14 etapas de la Borriquita, los temas claro y oscuro, el cambio de fondo y otro recorrido sin etapas. [Despliegue de Pages](https://github.com/AntonioMC12/bct_calvario/actions/runs/48585506054)
+
+## 2026-12-10 · Fondo aéreo en Nueva Carteya
+
+- RF09–RF15. El visor ofrece los fondos Aéreo e Ilustrado si el trazado queda dentro del casco urbano de Nueva Carteya. Abre con el callejero y carga las teselas de PNOA Máxima Actualidad al elegir Aéreo. La ortofoto se solicita directamente al servicio oficial con créditos visibles. La detección usa las coordenadas del GeoJSON y se aplica a los itinerarios ya guardados. Caché PWA v52.
+- Pasaron `npm run check` y las 42 pruebas generales. Publicado en GitHub Pages (`9945b20`). En Chromium a 390 px se comprobó con la web publicada y datos de prueba aislados la alternancia de fondos, la recepción de las teselas y los créditos con el trazado de la Borriquita. [Despliegue de Pages](https://github.com/AntonioMC12/bct_calvario/actions/runs/48557684676)
+
 ## 2026-12-10 · Itinerarios de procesiones
 
 - RF09–RF15. El formulario de Procesión permite adjuntar, sustituir o retirar un GeoJSON con un trazado y etapas opcionales. La escritura comparte la transacción y el control de versión del evento. El itinerario se consulta desde la ficha con los mismos permisos que la convocatoria. Cambiar el tipo oculta el itinerario y conserva el archivo por si el evento vuelve a ser una procesión.

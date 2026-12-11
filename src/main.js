@@ -1,5 +1,5 @@
-import { actionLink, back, bindForm, button, displayTime, empty, errorRegion, esc, eventCard, field, fullDate, header, icon,
-  initials, instrument, intention, matchesScore, options, pill, presence, role, row, sectionTitle, segment, timeRange } from './ui.js';
+import { actionLink, back, bindForm, button, dayKey, displayTime, empty, errorRegion, esc, eventCard, fullDate, header, icon,
+  instrument, intention, matchesScore, options, pill, presence, role, row, sectionTitle, segment, timeRange } from './ui.js';
 import { cacheDashboard, clearLocalSignout, clearPrivate, getLocal, localSignoutPending, markLocalSignout, savePending, savedFiles } from './storage.js';
 import { calendar, eventPage } from './events.js';
 import { repertoire, downloads } from './repertoire.js';
@@ -9,11 +9,12 @@ import { management, managementTools, hasManagementTools, eventEditor, formation
 import { materialPage, myMaterialPage } from './material.js';
 import { catalogPage } from './part-options.js';
 import { access, mailRoutes } from './access.js';
-import { bindGoogle, googleButton } from './google.js';
 import { clearPush, offerPush, pushSettings } from './push.js';
 import { installedApp, mobileDevice, updateInstallGuide } from './install.js';
 import { backend, captureSession, clearSession, hosted, openPrivateLink, suspendSession } from './connection.js';
 import { canManage } from './roles.js';
+import { renderNoticeText, showNoticePoll } from './notice-ui.js';
+import { editProfile, profileAvatar } from './profile.js';
 
 const shell = document.querySelector('#shell');
 const dialog = document.querySelector('#dialog');
@@ -259,12 +260,13 @@ function home(data) {
   const upcoming = data.events.filter(event => !event.cancelled && Date.parse(event.starts) > Date.now());
   const [next] = upcoming;
   const rehearsal = upcoming.find(event => event.type === 'Ensayo' && event.invited !== 0);
-  const unread = data.notices.filter(item => !item.read_at);
+  const unread = data.notices.filter(item => !item.read_at && !item.sent_only);
   const memberPart = instrument(data.member);
   const personal = data.works.flatMap(work => work.scores.filter(file => matchesScore(file, data.member))
     .map(file => ({ work, file }))).slice(0,3);
-  return '<div class="home-view"><div class="home-intro"><p class="brand home-wordmark">Calvario</p>' +
-    header('Tu banda, al día', '', '', fullDate(new Date())) + '</div>' +
+  const date = new Date();
+  return '<div class="home-view"><header class="home-intro"><h1 class="brand home-wordmark" tabindex="-1">Calvario</h1>' +
+    '<time datetime="' + dayKey(date) + '">' + fullDate(date) + '</time></header>' +
     '<div class="home-grid"><section>' + sectionTitle('Próximo evento', actionLink('Ver calendario','#/calendario'), 'calendario') +
     (next ? eventCard(next, state.pending[next.id], { featured:true, quick:next === rehearsal }) : empty('No hay próximas convocatorias.')) +
     (rehearsal && rehearsal !== next ? '<div class="home-rehearsal">' + sectionTitle('Próximo ensayo') +
@@ -330,25 +332,35 @@ function noticeEventPreview(notice,events) {
     (event.meeting ? '<p>' + icon('compass') + '<span>' + esc(event.meeting) + '</span></p>' : '') + '</div>' +
     '<a class="button quiet event-action" href="' + href + '">Ver evento' + icon('right') + '</a></section>';
 }
+const accessRequestsHref = '#/gestion/solicitudes';
+const accessRequestsCard = '.management-group a[href="' + accessRequestsHref + '"]';
+
 function bindNotices(content, id) {
   const data = state.data;
   if (id) {
     const notice = data.notices.find(item => item.id === id);
     if (!notice) return void (content.innerHTML = back('Avisos','#/avisos') + empty('Aviso no encontrado.'));
     content.innerHTML = back('Avisos','#/avisos') + '<article class="card stack notice-detail">' +
-      header(notice.title, displayTime(notice.created_at), '', 'Aviso') + '<p class="pre notice-message">' + esc(notice.message) + '</p>' +
+      header(notice.title, displayTime(notice.created_at), '', 'Aviso') +
+      (notice.message ? '<p class="pre notice-message">' + (notice.markup ? renderNoticeText(notice.markup) : esc(notice.message)) + '</p>' : '') +
       noticeEventPreview(notice,data.events) +
-      (notice.read_at ? pill('Lectura confirmada · ' + displayTime(notice.read_at),'good') :
-        state.offline ? pill('Pendiente de lectura','waiting') : '<form class="stack">' +
+      (notice.kind === 'access_request' && canManage(state.member.role) && !state.offline ?
+        actionLink('Revisar solicitudes',accessRequestsHref) : '') +
+      (notice.sent_only ? pill('Enviado') : notice.read_at ? pill('Lectura confirmada · ' + displayTime(notice.read_at),'good') :
+        state.offline ? pill('Pendiente de lectura','waiting') : '<form class="stack" data-confirm-reading>' +
           errorRegion + '<button class="button primary">' + icon('check-ring') + 'Confirmar lectura</button>' +
           '<p class="muted align-center">Abrir el aviso no confirma su lectura.</p></form>') + '</article>' +
+      (notice.has_poll ? '<section class="card stack notice-poll"><h2>Encuesta</h2><p class="muted" role="status">' +
+        (state.offline ? 'Conéctate para consultar la encuesta y votar.' : 'Cargando encuesta…') + '</p></section>' : '') +
       (canManage(state.member.role) && !state.offline ? '<section class="card stack notice-receipts"><h2>Confirmaciones de lectura</h2>' +
         '<p class="muted" role="status">Consultando confirmaciones…</p></section>' : '');
     const receipts = content.querySelector('.notice-receipts p');
     if (receipts) api('/notices/' + id + '/receipts').then(({ total, confirmed }) => {
       receipts.textContent = confirmed + ' de ' + total + ' destinatarios han confirmado la lectura.';
     }).catch(error => { receipts.textContent = error.message; });
-    const form = content.querySelector('form');
+    const poll = content.querySelector('.notice-poll');
+    if (poll && !state.offline) showNoticePoll(poll,api,id,toast);
+    const form = content.querySelector('[data-confirm-reading]');
     if (form) bindForm(form, async () => {
       await api('/notices/' + id + '/read', 'PUT', {});
       await refresh();
@@ -358,17 +370,19 @@ function bindNotices(content, id) {
     });
     return;
   }
-  const unread = data.notices.filter(item => !item.read_at);
+  const unread = data.notices.filter(item => !item.read_at && !item.sent_only);
   const list = noticeFilter === 'all' ? data.notices : unread;
   content.innerHTML = '<div class="inbox-view">' + header('Avisos','Información de la banda',
     canManage(state.member.role) && !state.offline ? '<a class="button primary" href="#/gestion/aviso">' + icon('plus') + 'Nuevo aviso</a>' : '') +
     segment('Filtrar avisos',[['unread','Pendientes · ' + unread.length,'bell'],['all','Todos','list']],noticeFilter) +
     '<div class="stack notice-list">' + (list.length ? list.map(item => '<article class="card stack notice-card' +
-    (item.read_at ? '' : ' unread') + '">' +
+    (item.read_at || item.sent_only ? '' : ' unread') + '">' +
     '<div class="event-labels"><p class="notice-date muted">' + icon('announce') + displayTime(item.created_at) + '</p>' +
-    pill(item.read_at ? 'Lectura confirmada' : 'Lectura pendiente', item.read_at ? 'good' : 'accent') + '</div>' +
-    '<h2><a href="#/avisos/' + esc(item.id) + '">' + esc(item.title) + '</a></h2><p class="muted excerpt">' + esc(item.message) +
-    '</p><a class="button quiet event-action" href="#/avisos/' + esc(item.id) + '">Abrir aviso' + icon('right') + '</a></article>').join('') :
+    (item.sent_only ? pill('Enviado') : pill(item.read_at ? 'Lectura confirmada' : 'Lectura pendiente', item.read_at ? 'good' : 'accent')) + '</div>' +
+    '<h2><a href="#/avisos/' + esc(item.id) + '">' + esc(item.title) + '</a></h2>' +
+    (item.message ? '<p class="muted excerpt">' + esc(item.message) + '</p>' : '') +
+    (item.has_poll ? '<p>' + pill('Encuesta') + '</p>' : '') +
+    '<a class="button quiet event-action" href="#/avisos/' + esc(item.id) + '">Abrir aviso' + icon('right') + '</a></article>').join('') :
       empty(noticeFilter === 'all' ? 'Aún no hay avisos.' : 'Estás al día con tus avisos.')) + '</div></div>';
   content.querySelector('.segments').addEventListener('click', event => {
     const value = event.target.closest('button')?.dataset.value;
@@ -394,23 +408,6 @@ function profile(content, mode) {
     return;
   }
   if (mode === 'descargas') return downloads(content, context);
-  if (mode === 'google') {
-    content.innerHTML = back('Perfil','#/perfil') + header('Acceso con Google') +
-      (member.google_linked ? empty('Tu cuenta de Calvario ya está vinculada con Google.') :
-        state.google && !state.offline && member.password_enabled
-        ? '<form class="card stack"><p>Confirma tu contraseña y selecciona en Google el mismo correo de tu cuenta.</p>' +
-          field('password','Contraseña de Calvario','type="password" required maxlength="128" autocomplete="current-password"') +
-          errorRegion + googleButton('Vincular cuenta de Google') + '</form>'
-        : empty('La vinculación necesita conexión y una cuenta de Calvario con contraseña.'));
-    const form = content.querySelector('form');
-    if (form) bindGoogle(form,state.google,async (idToken,input) => {
-      await api('/auth/google','POST',{ mode:'link',idToken,password:input.password });
-      await refresh();
-      profile(content,'google');
-      toast('Cuenta de Google vinculada.');
-    });
-    return;
-  }
   const verified = history.filter(event => !event.cancelled && ['present','absent'].includes(event.presence));
   const attended = verified.filter(event => event.presence === 'present').length;
   const rate = verified.length ? Math.round(attended * 100 / verified.length) : 0;
@@ -419,8 +416,9 @@ function profile(content, mode) {
     '<circle cx="22" cy="22" r="19"/><circle cx="22" cy="22" r="19" pathLength="100" stroke-dasharray="' + rate + ' 100"/>' +
     '</svg><span>' + (verified.length ? rate + '%' : '—') + '</span></span>';
   content.innerHTML = header('Mi perfil') + '<div class="profile-layout"><div class="stack">' +
-    '<section class="card profile-card"><span class="avatar large">' + initials(member.name) +
+    '<section class="card profile-card"><span class="avatar large">' + profileAvatar(member) +
     '</span><div class="profile-identity"><div class="profile-name"><h2>' + esc(member.name) + '</h2>' + pill(role[member.role],'accent') + '</div>' +
+    (member.profile_nickname ? '<p class="muted">' + esc(member.profile_nickname) + '</p>' : '') +
     (part ? '<p class="profile-part muted">' + icon('repertorio') + part + '</p>' : '') +
     (member.email ? '<p class="muted">' + esc(member.email) + '</p>' : '') + '</div></section>' +
     '<section>' + sectionTitle('Mi actividad') + '<div class="profile-activity">' +
@@ -431,18 +429,17 @@ function profile(content, mode) {
     icon('download') + '</span></span><strong>' + state.saved.size + (state.saved.size === 1 ? ' partitura' : ' partituras') +
     '</strong><span class="muted">Guardadas en este dispositivo</span></a></div></section></div>' +
     '<div class="stack"><section>' + sectionTitle('Ajustes y cuenta') + '<div class="row-list">' +
+    row('Editar perfil','Datos personales y foto','#/perfil/editar','pencil') +
     row('Mi material','Solicitudes y préstamos de la banda','#/perfil/material','grid') +
     '<div class="row appearance-setting"><div><label for="theme-choice">Tema</label>' +
     '<p class="muted" id="theme-help">Se guarda en este dispositivo.</p></div>' +
     '<select id="theme-choice" aria-describedby="theme-help">' + options({ system:'Sistema',light:'Claro',dark:'Oscuro' },
       document.documentElement.dataset.themePreference ?? 'system') + '</select></div>' +
     (state.pushEnabled ? row('Notificaciones','Avisos en este dispositivo','#/perfil/notificaciones','avisos') : '') +
-    (state.google ? row('Acceso con Google',member.google_linked ? 'Cuenta vinculada' : 'Vincular cuenta','#/perfil/google','perfil') : '') +
-    '<div class="row actions account-actions">' + button('Actualizar datos','quiet','id="retry"') +
+    '<div class="row">' +
     '<button class="button quiet signout" id="signout">' + icon('exit') + 'Cerrar sesión</button></div></div></section>' +
     (hasManagementTools(state) ? '<section>' + sectionTitle('Herramientas de gestión','', 'gestion') + managementTools(member) + '</section>' : '') +
     '</div></div>';
-  content.querySelector('#retry').addEventListener('click', bootstrap);
   content.querySelector('#signout').addEventListener('click', () => logout().catch(error => toast(error.message)));
 }
 
@@ -463,10 +460,33 @@ function updateConnectionBanner() {
 function updateNoticeCount() {
   const badge = shell.querySelector('.nav-count');
   if (!badge) return;
-  const count = state.data.notices.filter(notice => !notice.read_at).length;
+  const count = state.data.notices.filter(notice => !notice.read_at && !notice.sent_only).length;
   badge.hidden = !count;
   badge.textContent = count > 99 ? '99+' : count;
   badge.closest('a').setAttribute('aria-label', count ? 'Avisos, ' + count + ' sin leer' : 'Avisos');
+}
+
+function showRequestCount() {
+  const card = shell.querySelector(accessRequestsCard);
+  if (!card) return;
+  const count = state.data.pendingAccessRequests ?? 0;
+  card.toggleAttribute('data-pending',count > 0);
+  const summary = card.querySelector('.muted');
+  summary.setAttribute('aria-live','polite');
+  const label = count === 1 ? '1 solicitud pendiente' : count ? count + ' solicitudes pendientes' : 'Revisar nuevas incorporaciones';
+  if (summary.textContent !== label) summary.textContent = label;
+}
+
+let checkingRequests;
+function refreshRequestCount() {
+  const data = state.data;
+  if (checkingRequests || document.hidden || !navigator.onLine || state.offline ||
+      !shell.querySelector(accessRequestsCard)) return;
+  checkingRequests = api('/management/request-count').then(({ pending }) => {
+    if (state.data !== data) return;
+    data.pendingAccessRequests = pending;
+    showRequestCount();
+  }).catch(() => {}).finally(() => { checkingRequests = undefined; });
 }
 
 async function render() {
@@ -493,12 +513,12 @@ async function render() {
     brand + '<nav aria-label="Navegación principal">' + nav +
     (hasManagementTools(state) ? '<a href="#/gestion"' + (route === 'gestion' ? ' aria-current="page"' : '') +
     '>' + icon('gestion') + '<span>Gestión</span></a>' : '') +
-    '</nav><a class="rail-footer" href="#/perfil"><span class="avatar">' + initials(state.member.name) + '</span>' +
+    '</nav><a class="rail-footer" href="#/perfil"><span class="avatar">' + profileAvatar(state.member) + '</span>' +
     '<span class="rail-person"><strong>' + esc(state.member.name) + '</strong><span>' + esc(role[state.member.role]) + '</span></span></a>' +
     '</aside><div class="main-area">' +
     '<div class="mobile-brand"><div class="mobile-heading"><a class="mobile-emblem" href="#/inicio" aria-label="Inicio de Calvario">' +
     emblem + '</a><span>' + esc(pageLabel) + '</span></div><a class="avatar" href="#/perfil" aria-label="Mi perfil">' +
-    initials(state.member.name) + '</a></div><main id="content" tabindex="-1">' +
+    profileAvatar(state.member) + '</a></div><main id="content" tabindex="-1">' +
     '<div id="connection"></div><div id="view" data-section="' + esc(route) + '" data-root="' + (!id) + '"></div></main></div></div>';
   const skip = shell.querySelector('.skip');
   skip.addEventListener('click', event => { event.preventDefault(); shell.querySelector('main').focus(); });
@@ -515,8 +535,13 @@ async function render() {
     else if (route === 'avisos') bindNotices(content, id);
     else if (route === 'perfil' && id === 'material') await myMaterialPage(content,context);
     else if (route === 'perfil' && id === 'notificaciones') await pushSettings(content,context);
+    else if (route === 'perfil' && id === 'editar') await editProfile(content,context,updated => {
+      Object.assign(state.member,updated);
+      Object.assign(state.data.member,updated);
+      try { cacheDashboard(state.data); } catch { state.cacheReady = false; }
+    });
     else if (route === 'perfil') profile(content, id);
-    else if (route === 'gestion' && id === 'aviso') composeNotice(content, context);
+    else if (route === 'gestion' && id === 'aviso') await composeNotice(content, context);
     else if (route === 'gestion' && id === 'asistencia') attendanceReportPage(content, context);
     else if (route === 'gestion' && id === 'material') await materialPage(content,context,action);
     else if (route === 'gestion' && id === 'catalogo') catalogPage(content,context);
@@ -528,17 +553,25 @@ async function render() {
     content.innerHTML = empty(error.message) + actionLink('Volver al inicio','#/inicio','left');
   }
   if (token === rendering) {
+    showRequestCount();
+    refreshRequestCount();
     const page = [route,id,action].join('/');
     if (lastPage !== page) content.classList.add('view-enter');
     lastPage = page;
     const heading = content.querySelector('h1');
-    document.title = (heading ? heading.textContent + ' · ' : '') + 'Calvario';
+    const pageTitle = route === 'inicio' ? 'Inicio' : heading?.textContent;
+    document.title = pageTitle ? pageTitle + ' · Calvario' : 'Calvario';
     heading?.focus({ preventScroll: true });
     if (route === 'inicio') updateInstallGuide(true);
   }
 }
 
-window.addEventListener('hashchange', () => { window.scrollTo(0,0); render(); });
+const inNotices = () => /^#\/?avisos(?:\/|$)/.test(location.hash);
+window.addEventListener('hashchange', () => {
+  window.scrollTo(0,0);
+  if (inNotices() && state.member?.status === 'active' && navigator.onLine) bootstrap();
+  else render();
+});
 window.addEventListener('online', bootstrap);
 window.addEventListener('offline', () => {
   if (state.member && !state.offline) toast('Sin conexión. Se mostrarán los datos guardados.');
@@ -546,8 +579,11 @@ window.addEventListener('offline', () => {
   updateConnectionBanner();
 });
 window.addEventListener('focus', () => {
-  if (navigator.onLine && localSignoutPending()) bootstrap();
+  if (navigator.onLine && (localSignoutPending() || (inNotices() && state.member?.status === 'active'))) bootstrap();
+  else refreshRequestCount();
 });
+document.addEventListener('visibilitychange',refreshRequestCount);
+setInterval(refreshRequestCount,30000);
 setInterval(() => {
   if (navigator.onLine && localSignoutPending()) bootstrap();
 }, 5000);

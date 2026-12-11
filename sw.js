@@ -1,13 +1,13 @@
 const app = new URL(self.registration.scope);
 const cachePrefix = 'calvario-shell-' + app.pathname + ':';
-const SHELL = cachePrefix + 'v51';
+const SHELL = cachePrefix + 'v66';
 const pushCache = 'calvario-device-push' + (app.pathname === '/' ? '' : app.pathname);
 const pushBinding = new URL('_calvario-push-binding',app).href;
 const assets = ['/', '/manifest.webmanifest', '/public/escudo.png', '/public/escudo_calvario_vector.svg', '/public/icon-192.png', '/public/icon-512.png',
   '/public/inter.woff2', '/public/cinzel.woff2', '/public/plus-jakarta-sans.woff2', '/public/login-hero.jpg',
-  '/src/main.js', '/src/ui.js', '/src/roles.js', '/src/time.js', '/src/storage.js', '/src/styles.css', '/src/theme.js',
+  '/src/main.js', '/src/ui.js', '/src/roles.js', '/src/time.js', '/src/storage.js', '/src/styles.css', '/src/theme.js', '/src/profile.js',
   '/src/events.js', '/src/repertoire.js', '/src/pdf-viewer.js', '/public/pdfjs/pdf.min.mjs', '/public/pdfjs/pdf.worker.min.mjs', '/public/pdfjs/wasm/jbig2.wasm', '/public/pdfjs/wasm/openjpeg.wasm', '/public/pdfjs/wasm/qcms_bg.wasm', '/public/pdfjs/wasm/openjpeg_nowasm_fallback.js', '/src/management.js', '/src/material.js', '/src/part-options.js', '/src/parts.js',
-  '/src/access.js', '/src/report.js', '/src/recordings.js', '/src/itinerary.js', '/src/event-itinerary.js',
+  '/src/access.js', '/src/report.js', '/src/recordings.js', '/src/itinerary.js', '/src/event-itinerary.js', '/src/notice-text.js', '/src/notice-ui.js',
   '/src/google.js', '/src/push.js', '/src/install.js', '/public/google-g.png', '/src/connection.js', '/src/runtime.js']
   .map(path => new URL(path.slice(1),app).href);
 const fonts = ['FoxitDingbats.pfb','FoxitFixed.pfb','FoxitFixedBold.pfb','FoxitFixedBoldItalic.pfb','FoxitFixedItalic.pfb',
@@ -41,8 +41,10 @@ self.addEventListener('push', event => {
     if (!payload || !/^[0-9a-f-]{36}$/.test(payload.notice) || !/^[0-9a-f-]{36}$/.test(payload.binding)) return;
     const local = await (await caches.open(pushCache)).match(pushBinding);
     if (!local || await local.text() !== payload.binding) return;
-    await self.registration.showNotification('Calvario',{
-      body:'Tienes un aviso nuevo en la aplicación.', icon:new URL('public/icon-192.png',app).href,
+    const request = payload.kind === 'access_request';
+    await self.registration.showNotification(request ? 'Calvario · Nueva solicitud' : 'Calvario',{
+      body:request ? 'Hay una solicitud de acceso para revisar.' : 'Tienes un aviso nuevo en la aplicación.',
+      icon:new URL('public/icon-192.png',app).href,
       tag:'calvario-' + payload.notice, data:{ notice:payload.notice, binding:payload.binding },
     });
   })());

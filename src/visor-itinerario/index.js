@@ -4,7 +4,7 @@ import { crearResumen, segundosResumen } from './resumen.js';
 
 const mapaCss = new URL('../../public/maplibre/maplibre-gl.css',import.meta.url);
 const visorCss = new URL('./visor.css',import.meta.url);
-const temaInicial = { acento: '#f4bc73', realce: '#ffe1b4', fondo: '#202733' };
+const temaInicial = { acento: '#d3070e', realce: '#a60006', borde: '#faf7ef', fondo: '#1c1c17' };
 const iconos = {
   capas: '<path d="m2 8 10-5 10 5-10 5zM2 12l10 5 10-5M2 16l10 5 10-5"/>',
   ampliar: '<path d="M8 3H5a2 2 0 0 0-2 2v3m13-5h3a2 2 0 0 1 2 2v3M3 16v3a2 2 0 0 0 2 2h3m8 0h3a2 2 0 0 0 2-2v-3"/>',
@@ -23,8 +23,8 @@ const htmlMapa = `
       <div class="map-shade" aria-hidden="true"></div>
       <div class="map-caption">${icono('capas')} <span>Mapa 3D</span></div>
       <div class="basemap-switch" role="group" aria-label="Estilo del mapa" hidden>
-        <button type="button" aria-pressed="true" data-fondo="aereo" disabled></button>
-        <button type="button" aria-pressed="false" data-fondo="ilustrado" disabled></button>
+        <button type="button" data-fondo="aereo" disabled></button>
+        <button type="button" data-fondo="ilustrado" disabled></button>
       </div>
       <div class="map-error" role="status">Cargando el mapa…</div>
       <div class="map-tools">
@@ -78,6 +78,7 @@ export class VisorItinerario extends HTMLElement {
   #contenido;
   #estilos;
   #estadoResumen = 'inactivo';
+  #etapaActiva;
   #resumen = crearResumen(({ estado, progreso }) => this.#mostrarResumen(estado, progreso));
 
   constructor() {
@@ -151,6 +152,7 @@ export class VisorItinerario extends HTMLElement {
     this.#controles = undefined;
     this.#resumen.cancelar(false);
     this.#estadoResumen = 'inactivo';
+    this.#etapaActiva = undefined;
     this.#cargado = false;
     this.#salirPantalla();
     this.#escena?.remove();
@@ -164,10 +166,7 @@ export class VisorItinerario extends HTMLElement {
     this.#ruta = prepararRuta(this.#trazado, this.#etapas);
     const controles = this.#controles = new AbortController();
     const { signal } = controles;
-    const { acento, realce, fondo } = this.#tema;
-    this.#contenido.style.setProperty('--gold', acento);
-    this.#contenido.style.setProperty('--cofradia-realce', realce);
-    this.#contenido.style.setProperty('--visor-fondo', fondo);
+    this.#contenido.style.setProperty('--visor-fondo', this.#tema.fondo);
     this.#contenido.innerHTML = this.#ruta ? htmlMapa : '';
     if (this.#etapas.length && (!this.#ruta || !this.hasAttribute('ocultar-lista'))) this.#crearLista();
     if (resumenAnterior !== 'inactivo') this.#emitir('resumencambio', { estado: 'inactivo', progreso: 0 });
@@ -184,7 +183,7 @@ export class VisorItinerario extends HTMLElement {
     const aereo = this.#config.aereo;
     const ilustrado = this.#config.ilustrado;
     const creditos = q('.map-credits');
-    let estilo = Boolean(aereo);
+    let estilo = Boolean(aereo && aereo.inicial !== false);
     pantalla.classList.toggle('map-aerial', estilo);
     if (this.#config.leyenda) q('.map-legend span').textContent = this.#config.leyenda;
     mostrarCreditos(creditos, (estilo ? aereo : ilustrado)?.creditos);
@@ -192,6 +191,7 @@ export class VisorItinerario extends HTMLElement {
     for (const control of listaFondos.children) {
       const esAereo = control.dataset.fondo === 'aereo';
       control.textContent = esAereo ? aereo?.etiqueta ?? 'Aéreo' : ilustrado?.etiqueta ?? 'Ilustrado';
+      control.setAttribute('aria-pressed',String(estilo === esAereo));
       control.addEventListener('click', () => {
         estilo = esAereo;
         this.#escena.fondo(estilo);
@@ -232,7 +232,7 @@ export class VisorItinerario extends HTMLElement {
       }
       try {
         this.#escena = montarEscena(q('.map-surface'), {
-          config: this.#config, ruta: this.#ruta, tema: this.#tema,
+          config: this.#config, ruta: this.#ruta, tema: this.#tema, aereoInicial: estilo,
           seleccionar: index => this.#seleccionar(index),
           alCargar: () => {
             this.#cargado = true;
@@ -245,7 +245,11 @@ export class VisorItinerario extends HTMLElement {
             error(fallo ? 'Se perdió la conexión con WebGL.' : '');
           },
         });
-        this.#actualizarNormal();
+        const salida = this.#ruta.marcas.find(marca => marca.distancia === 0);
+        this.#actualizarNormal(this.#reproduccion ?? {
+          activo: salida?.index ?? -1,
+          camara: { coord: this.#ruta.posicionEn(0), inmediata: true },
+        });
       } catch {
         error('No se pudo iniciar el mapa. Comprueba que WebGL está disponible.');
       }
@@ -261,6 +265,7 @@ export class VisorItinerario extends HTMLElement {
       if (this.#ruta?.marcas.some(marca => marca.index === index)) {
         const boton = document.createElement('button');
         boton.type = 'button';
+        boton.dataset.etapa = index;
         boton.textContent = nombre;
         boton.onclick = () => this.#seleccionar(index);
         fila.append(boton);
@@ -283,9 +288,17 @@ export class VisorItinerario extends HTMLElement {
   #actualizarNormal(estado = this.#reproduccion) {
     if (!this.#escena) return;
     const activo = estado?.activo ?? this.#ruta.etapaEn(0);
+    this.#marcarEtapa(activo);
     this.#escena.actualizar({
       activo, posicion: this.#ruta.posicionEn(0), enMarcha: false, progreso: 0, fase: 0, ...estado,
     });
+  }
+
+  #marcarEtapa(index) {
+    if (this.#etapaActiva === index) return;
+    this.#etapaActiva = index;
+    this.#contenido.querySelector('.calles button[aria-current]')?.removeAttribute('aria-current');
+    this.#contenido.querySelector('.calles button[data-etapa="' + index + '"]')?.setAttribute('aria-current', 'step');
   }
 
   #mostrarResumen(estado, progreso) {
@@ -307,6 +320,7 @@ export class VisorItinerario extends HTMLElement {
     const { posicionEn, etapaEn, marcas, distancia } = this.#ruta;
     const posicion = posicionEn(progreso);
     const activo = etapaEn(progreso);
+    this.#marcarEtapa(activo);
     const indice = marcas.findIndex(marca => marca.index === activo);
     const inicio = marcas[indice]?.distancia ?? 0;
     const fin = marcas[indice + 1]?.distancia ?? distancia;

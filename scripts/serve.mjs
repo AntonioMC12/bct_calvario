@@ -16,7 +16,8 @@ const types = {
 };
 const assetRoute = /^\/(?:src\/(?:visor-itinerario\/)?[\w-]+\.(?:js|css)|public\/[\w-]+\.(?:png|jpg|woff2|svg)|sw\.js|manifest\.webmanifest)$/;
 const mapAssetRoute = /^\/public\/maplibre\/(maplibre-gl(?:-worker|-shared)?\.mjs|maplibre-gl\.css|LICENSE\.txt)$/;
-const mapOrigin = 'https://tiles.openfreemap.org';
+const pnoaOrigin = 'https://tms-pnoa-ma.idee.es';
+const mapOrigins = 'https://tiles.openfreemap.org ' + pnoaOrigin;
 
 function configuredOrigin(value) {
   if (!value) return null;
@@ -37,8 +38,8 @@ export function createAppServer(database, { sendMail = createMail(), accountCloc
   const googleSources = authDomain
     ? "script-src 'self' 'wasm-unsafe-eval' https://www.gstatic.com https://apis.google.com; " +
       "frame-src https://www.google.com/maps https://" + authDomain + " https://apis.google.com https://accounts.google.com; " +
-      "connect-src 'self' https://identitytoolkit.googleapis.com https://securetoken.googleapis.com https://" + authDomain + " " + mapOrigin + "; "
-    : "script-src 'self' 'wasm-unsafe-eval'; frame-src https://www.google.com/maps; connect-src 'self' " + mapOrigin + "; ";
+      "connect-src 'self' https://identitytoolkit.googleapis.com https://securetoken.googleapis.com https://" + authDomain + " " + mapOrigins + "; "
+    : "script-src 'self' 'wasm-unsafe-eval'; frame-src https://www.google.com/maps; connect-src 'self' " + mapOrigins + "; ";
   return createServer(async (request, response) => {
     const host = request.headers.host?.toLowerCase() ?? '';
     if (external ? host !== external.host : !/^(localhost|127\.0\.0\.1)(?::\d+)?$/.test(host)) {
@@ -46,7 +47,7 @@ export function createAppServer(database, { sendMail = createMail(), accountCloc
     }
     const expectedOrigin = external?.origin ?? 'http://' + host;
     response.setHeader('Content-Security-Policy', "default-src 'self'; " + googleSources +
-      "style-src 'self'; img-src 'self'; media-src blob:; object-src 'none'; base-uri 'none'; frame-ancestors 'none'; form-action 'self'");
+      "style-src 'self'; img-src 'self' data: blob: " + pnoaOrigin + "; media-src blob:; object-src 'none'; base-uri 'none'; frame-ancestors 'none'; form-action 'self'");
     if (authDomain) response.setHeader('Cross-Origin-Opener-Policy','same-origin-allow-popups');
     response.setHeader('X-Content-Type-Options', 'nosniff');
     response.setHeader('Referrer-Policy', 'no-referrer');

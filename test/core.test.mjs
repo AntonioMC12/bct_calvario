@@ -7,7 +7,10 @@ import { createAppServer } from '../scripts/serve.mjs';
 import { samplePdf } from '../scripts/sample-pdf.mjs';
 import { localMinute, madridInstant } from '../src/time.js';
 import { sendDueReminders } from '../server/events.mjs';
+import { claimScoreAudio, finishScoreAudio, scoreAudioLeaseMs } from '../server/score-audio.mjs';
+import { processScoreAudio } from '../scripts/score-audio-worker.mjs';
 import { unzipSync } from 'fflate';
+import { samePart } from '../src/parts.js';
 
 const { db,close } = await testStore();
 const mailbox = [];
@@ -70,6 +73,43 @@ after(async () => {
   await close();
 });
 
+test('cada miembro edita solo su perfil y puede conservar o quitar su foto', async () => {
+  const anonymous = client();
+  assert.equal((await anonymous('/profile')).status,401);
+  const original = (await musician('/profile')).data;
+  assert.deepEqual(original,{ given_name:'Cuenta musician',family_name:'',address:'',phone:'',nickname:'',photo:'' });
+  const photo = '/9j/4AAQSkZJRgABAQAAAQABAAD/2wBDAAgGBgcGBQgHBwcJCQgKDBQNDAsLDBkSEw8UHRofHh0aHBwgJC4nICIsIxwcKDcpLDAxNDQ0Hyc5PTgyPC4zNDL/' +
+    '2wBDAQkJCQwLDBgNDRgyIRwhMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjL/' +
+    'wAARCAABAAEDASIAAhEBAxEB/8QAFQABAQAAAAAAAAAAAAAAAAAAAAb/xAAUEAEAAAAAAAAAAAAAAAAAAAAA/' +
+    '8QAFQEBAQAAAAAAAAAAAAAAAAAABQb/xAAUEQEAAAAAAAAAAAAAAAAAAAAA/9oADAMBAAIRAxEAPwCUACrZ/9k=';
+  const input = {
+    given_name:'María del Mar',family_name:'García Ruiz',address:'Calle de prueba, 1\nCórdoba',phone:'+34 600 000 000',nickname:'Mari',photo,
+  };
+  try {
+    assert.equal((await anonymous('/profile','PUT',input)).status,401);
+    assert.equal((await musician('/profile','PUT',input,{ 'X-Calvario-Account':ids.admin })).status,409);
+    assert.equal((await musician('/profile','PUT',{ ...input,photo:'PHN2Zy8+' })).status,422);
+    assert.equal((await musician('/profile','PUT',{ ...input,given_name:'' })).status,422);
+    const saved = await musician('/profile','PUT',{ ...input,id:ids.admin,role:'director' });
+    assert.deepEqual(saved,{ status:200,type:'application/json; charset=utf-8',
+      data:{ name:'María del Mar García Ruiz',profile_nickname:'Mari',profile_photo:photo } });
+    assert.deepEqual((await musician('/profile')).data,input);
+    const dashboard = (await musician('/dashboard')).data.member;
+    assert.equal(dashboard.role,'musician');
+    assert.equal(dashboard.profile_photo,photo);
+    assert.equal(dashboard.profile_address,undefined);
+    assert.equal(dashboard.profile_phone,undefined);
+    assert.equal((await admin('/profile')).data.given_name,'Cuenta admin');
+    const details = { ...input };
+    delete details.photo;
+    assert.equal((await musician('/profile','PUT',{ ...details,nickname:'Mar' })).data.profile_photo,photo);
+    assert.equal((await musician('/profile','PUT',{ ...details,photo:'' })).data.profile_photo,'');
+    assert.equal((await musician('/profile')).data.photo,'');
+  } finally {
+    await musician('/profile','PUT',original);
+  }
+});
+
 test('dos cuentas de Dirección consultan el mismo informe agregado sin motivos privados', async () => {
   const saved = await director('/events','POST',{ ...previous,title:'Ensayo para informe' });
   assert.equal(saved.status,201);
@@ -119,6 +159,65 @@ test('dos cuentas de Dirección gestionan comunicados y consultan acuses agregad
   assert.deepEqual((await admin(link+'/receipts')).data,{ total:audience.data.total, confirmed:0 });
   for (let i = 0; i < 2; i++) assert.equal((await musician(link+'/read','PUT',{})).status,200);
   assert.deepEqual((await director(link+'/receipts')).data,{ total:audience.data.total, confirmed:1 });
+});
+
+test('el audio de una partitura se revisa antes de publicarse y aplica los permisos y la versión del PDF', async () => {
+  const { data:work } = await director('/works','POST',{ title:'Marcha de audio',authors:'Autoría de prueba' });
+  const pdf = { name:'parte.pdf',instrument:'Corneta',voice:'Primera',content:samplePdf().toString('base64') };
+  const uploaded = await director('/works/' + work.id + '/scores','POST',pdf);
+  assert.equal(uploaded.status,201);
+  const file = '/files/' + uploaded.data.id;
+  const audio = file + '/audio';
+  const status = async send => (await send('/dashboard')).data.works.find(item => item.id === work.id)?.scores[0];
+  assert.equal((await director(audio+'/generate','POST',{})).status,404);
+  assert.equal((await director(file+'/approve','PUT',{})).status,200);
+  assert.equal((await musician(audio+'/generate','POST',{})).status,403);
+  const requests = await Promise.all([director(audio+'/generate','POST',{}),admin(audio+'/generate','POST',{})]);
+  assert.deepEqual(requests.map(result => result.status),[202,202]);
+  assert.equal((await status(director)).audio_status,'queued');
+  assert.equal((await status(musician)).audio_status,null);
+  const stamp = Date.now();
+  const first = await claimScoreAudio(db,stamp);
+  assert.equal(first.id,uploaded.data.id);
+  assert.equal(await claimScoreAudio(db,stamp),null);
+  const recovered = await claimScoreAudio(db,stamp + scoreAudioLeaseMs);
+  assert.notEqual(first.revision,recovered.revision);
+  assert.equal((await finishScoreAudio(db,first,null)).changes,0);
+  assert.equal((await finishScoreAudio(db,recovered,null)).changes,1);
+  assert.equal((await status(director)).audio_status,'failed');
+  assert.equal((await director(audio+'/generate','POST',{ revision:recovered.revision })).status,202);
+
+  const sample = Buffer.from('49443303000000000000fffb9064','hex');
+  const musicxml = Buffer.from('MusicXML de prueba');
+  assert.equal(await processScoreAudio(db,async content => {
+    assert.deepEqual(Buffer.from(content),samplePdf());
+    return { audio:sample, musicxml };
+  }),true);
+  const draft = await status(director);
+  assert.equal(draft.audio_status,'review');
+  assert.equal((await director(audio)).type,'audio/mpeg');
+  assert.equal((await director(audio+'/musicxml')).type,'application/vnd.recordare.musicxml');
+  assert.equal((await musician(audio)).status,404);
+  assert.equal((await musician(audio+'/musicxml')).status,404);
+  assert.equal((await director(audio+'/publish','POST',{ revision:recovered.revision })).status,409);
+  const wav = Buffer.from('524946462600000057415645666d74201000000001000100401f0000803e00000200100064617461020000000000','hex');
+  assert.equal((await director(audio+'/replace','POST',{ revision:draft.audio_revision,name:'correccion.wav',content:wav.toString('base64') })).status,200);
+  const corrected = await status(director);
+  assert.equal((await director(audio+'/publish','POST',{ revision:corrected.audio_revision })).status,200);
+  assert.equal((await status(musician)).audio_status,'published');
+  assert.deepEqual((await musician(audio)).data,new Uint8Array(wav));
+  assert.equal((await client()(audio)).status,401);
+  const published = await status(director);
+  assert.equal((await director(audio+'/withdraw','POST',{ revision:published.audio_revision })).status,200);
+  assert.equal((await musician(audio)).status,404);
+  const withdrawn = await status(director);
+  assert.equal((await director(audio+'/publish','POST',{ revision:withdrawn.audio_revision })).status,200);
+
+  const replacement = await director(file+'/replace','POST',{ ...pdf, content:samplePdf('Nueva edición').toString('base64') });
+  assert.equal(replacement.status,201);
+  assert.equal((await director('/files/' + replacement.data.id + '/approve','PUT',{})).status,200);
+  assert.equal((await musician(audio)).status,404);
+  assert.equal((await director(audio)).status,404);
 });
 
 test('un miembro sin cuenta cuenta en la presencia y conserva su historial al causar baja', async () => {
@@ -412,6 +511,23 @@ test('dirección crea obras y carga partituras que siguen privadas hasta su vali
   assert.equal((await musician(pdf)).type,'application/pdf');
 });
 
+test('las variantes de las voces solo coinciden dentro del mismo instrumento y parte', () => {
+  const member = (instrument,voice,secondary_voice = '') => ({ instrument,voice,secondary_voice });
+  const score = (instrument,voice) => ({ instrument,voice });
+  assert.ok(samePart(score('Bombardino','1°'),member('Bombardino','Primera')));
+  assert.ok(samePart(score('Bombardino','2.º'),member('Bombardino','Voz 1','Segunda voz')));
+  assert.ok(samePart(score('Trompeta','Trompeta 1ª A'),member('Trompeta','Primera A')));
+  assert.ok(samePart(score('Trompeta','1ªB'),member('Trompeta','Parte 1 - B')));
+  assert.ok(samePart(score('Corneta','Corneta 2ª Acordes'),member('Corneta','Segunda acordes')));
+  assert.ok(samePart(score('Trombón','Trombón de Pistones'),member('Trombon','Pistones')));
+  assert.ok(!samePart(score('Trompeta','Trompeta 1ª A'),member('Trompeta','Primera B')));
+  assert.ok(!samePart(score('Trompeta','Trompeta 1ª A'),member('Trompeta','Primera')));
+  assert.ok(!samePart(score('Corneta','Corneta 2ª Acordes'),member('Corneta','Segunda')));
+  assert.ok(!samePart(score('Corneta','Trompeta 2ª'),member('Corneta','Segunda')));
+  assert.ok(!samePart(score('Tuba','Primera'),member('Bombardino','1')));
+  assert.ok(!samePart(score('Bombardino',''),member('Bombardino','1','2')));
+});
+
 test('el ZIP y los enlaces directos aplican instrumento, voz y versión vigente', async () => {
   const book = await director('/works','POST',{ title:'Partes de ensayo',authors:'Prueba',genre:'Marcha' });
   const other = await director('/works','POST',{ title:'Otra obra',authors:'Prueba',genre:'Marcha' });
@@ -485,6 +601,23 @@ test('el ZIP y los enlaces directos aplican instrumento, voz y versión vigente'
   assert.equal((await musician('/dashboard')).data.member.secondary_voice,'Segunda');
   assert.equal((await director(member,'PUT',{ ...profile,secondary_voice:'' })).status,200);
   assert.equal((await musician('/files/' + otherVoice)).status,404);
+
+  const first = await publish(book.data.id,'bombardino-primera.pdf','Bombardino','1°');
+  const second = await publish(book.data.id,'bombardino-segunda.pdf','Bombardino','2º');
+  const third = await publish(book.data.id,'bombardino-tercera.pdf','Bombardino','3.ª');
+  const noVoice = await publish(book.data.id,'bombardino-sin-voz.pdf','Bombardino','');
+  try {
+    assert.equal((await director(member,'PUT',{ ...profile,instrument:'Bombardino',voice:'Voz 1',secondary_voice:'Segunda' })).status,200);
+    assert.deepEqual(new Set((await lookup()).map(file => file.id)),new Set([first,second]));
+    for (const id of [first,second]) assert.equal((await musician('/files/' + id)).status,200);
+    for (const id of [third,noVoice]) assert.equal((await musician('/files/' + id)).status,404);
+    const parts = await musician('/scores/export','POST',{ ids:[first,second] });
+    assert.equal(parts.status,200);
+    assert.equal(Object.keys(unzipSync(parts.data)).length,2);
+    assert.equal((await musician('/scores/export','POST',{ ids:[first,noVoice] })).status,404);
+  } finally {
+    await director(member,'PUT',{ ...profile,secondary_voice:'' });
+  }
 });
 
 test('graba audio privado y YouTube en obras y enlaza un repertorio a la convocatoria', async () => {
@@ -970,4 +1103,80 @@ test('el Director General asigna cargos y sus permisos respetan los destinatario
   for (const memberId of [leadId,materialId,individualId,groupId]) {
     assert.equal((await director('/management/members/'+memberId,'DELETE',{})).status,200);
   }
+});
+
+test('avisos con formato y encuesta entregan a la unión de grupos y personas y solo admiten votos de destinatarios', async () => {
+  const memberId = randomUUID();
+  const guest = client();
+  const individualId = randomUUID();
+  const individual = client();
+  const address = 'tuba-encuestas@test.invalid';
+  const individualAddress = 'clarinete-encuestas@test.invalid';
+  const hash = await hashPassword(secret);
+  const insert = db.prepare("INSERT INTO members(id,email,password,name,instrument,voice,role,status,created_at) " +
+    "VALUES (?, ?, ?, ?, ?, '', 'musician', 'active', ?)");
+  await insert.run(memberId,address,hash,'Componente de tuba','Tuba de encuestas',new Date().toISOString());
+  await insert.run(individualId,individualAddress,hash,'Componente de clarinete','Clarinete',new Date().toISOString());
+  assert.equal((await guest('/login','POST',{ email:address,password:secret })).status,200);
+  assert.equal((await individual('/login','POST',{ email:individualAddress,password:secret })).status,200);
+  const roster = (await director('/notices/audience')).data.members;
+  assert.ok(roster.some(member => member.id === memberId && member.instrument === 'Tuba de encuestas'));
+  assert.ok(roster.every(member => !Object.hasOwn(member,'email')));
+
+  const subscriptions = [memberId,individualId,ids.admin];
+  for (const id of subscriptions) await db.prepare(
+    "INSERT INTO push_subscriptions(id,endpoint,p256dh,auth,session_token,member_id) " +
+    "SELECT ?,?,'clave-de-prueba','auth-de-prueba',token,member_id FROM sessions WHERE member_id = ? ORDER BY expires DESC LIMIT 1"
+  ).run(id,'https://push.test.invalid/' + id,id);
+  const audience = { members:[memberId,individualId], instruments:['Tuba de encuestas'] };
+  const message = '**Ensayo** __el jueves__ ++a las nueve++ [Ver programa](https://example.org/programa)';
+  const input = { title:'Horario de ensayo', message, formatted:true, audience,
+    poll:{ multiple:true, question:'¿Qué días puedes asistir?', options:['Jueves','Viernes','Sábado'] } };
+  assert.equal((await director('/notices','POST',{ ...input,audience:{ members:[],instruments:[] } })).status,422);
+  assert.equal((await director('/notices','POST',{ ...input,poll:{ ...input.poll,options:['Jueves',' jueves '] } })).status,422);
+  assert.equal((await director('/notices','POST',{ ...input,poll:{ ...input.poll,options:['Jueves'] } })).status,422);
+  const created = await director('/notices','POST',input);
+  assert.equal(created.status,201,JSON.stringify(created.data));
+  const { id } = created.data;
+  const link = '/notices/' + id;
+  const notice = async send => (await send('/dashboard')).data.notices.find(item => item.id === id);
+  const delivered = await notice(individual);
+  assert.equal(delivered.markup,message);
+  assert.equal(delivered.message,'Ensayo el jueves a las nueve Ver programa');
+  assert.equal(delivered.has_poll,1);
+  assert.equal((await notice(guest)).id,id);
+  assert.equal((await notice(director)).sent_only,1);
+  assert.equal(await notice(admin),undefined);
+  const jobs = await db.prepare('SELECT subscription_id FROM push_jobs WHERE notice_id = ?').all(id);
+  assert.deepEqual(jobs.map(job => job.subscription_id).sort(),[memberId,individualId].sort());
+  assert.deepEqual((await director(link+'/receipts')).data,{ total:2,confirmed:0 });
+  assert.equal((await admin(link+'/receipts')).status,404);
+  assert.equal((await admin(link+'/read','PUT',{})).status,404);
+  assert.equal((await admin(link+'/poll')).status,404);
+  assert.equal((await admin(link+'/poll','PUT',{ choices:[0] })).status,404);
+  assert.equal((await director(link+'/poll','PUT',{ choices:[0] })).status,403);
+  assert.equal((await guest(link+'/poll')).data.results,null);
+  for (const choices of [[],[1,1],[-1],[3],['1']]) assert.equal((await guest(link+'/poll','PUT',{ choices })).status,422);
+  assert.deepEqual((await guest(link+'/poll','PUT',{ choices:[0,1] })).data.results,{ total:1,counts:[1,1,0] });
+  assert.deepEqual((await individual(link+'/poll','PUT',{ choices:[2] })).data.results,{ total:2,counts:[1,1,1] });
+  assert.deepEqual((await guest(link+'/poll','PUT',{ choices:[1] })).data.results,{ total:2,counts:[0,1,1] });
+  const tally = (await director(link+'/poll')).data;
+  assert.deepEqual(tally.results,{ total:2,counts:[0,1,1] });
+  assert.equal(tally.canVote,false);
+  assert.deepEqual(tally.choices,[]);
+  assert.equal((await notice(individual)).read_at,null);
+  assert.equal((await individual(link+'/read','PUT',{})).status,200);
+  assert.deepEqual((await director(link+'/receipts')).data,{ total:2,confirmed:1 });
+
+  const single = await director('/notices','POST',{ title:'Día definitivo', audience:{ members:[individualId],instruments:[] },
+    poll:{ multiple:false, question:'¿Qué día prefieres?', options:['Jueves','Viernes'] } });
+  assert.equal(single.status,201,JSON.stringify(single.data));
+  const singlePoll = '/notices/' + single.data.id + '/poll';
+  assert.equal((await individual(singlePoll,'PUT',{ choices:[0,1] })).status,422);
+  assert.deepEqual((await individual(singlePoll,'PUT',{ choices:[1] })).data.choices,[1]);
+
+  assert.equal((await director('/management/members/'+memberId,'DELETE',{})).status,200);
+  assert.deepEqual((await director(link+'/poll')).data.results,{ total:1,counts:[0,0,1] });
+  assert.equal((await director('/management/members/'+individualId,'DELETE',{})).status,200);
+  await db.prepare('DELETE FROM push_subscriptions WHERE id = ?').run(ids.admin);
 });

@@ -34,7 +34,7 @@ npx supabase login
 npx supabase db query --remote=vsmmpccqaywetuiyhevm --read-only "SELECT to_regnamespace('calvario') AS schema, to_regclass('calvario.schema_version') AS version_table;"
 ```
 
-Si el esquema está libre, inicialízalo con `dist/piloto/edge/schema.sql`. Si ya existe, consulta `calvario.schema_version`. Para actualizar a la versión 12, haz una copia y usa el archivo `upgrade-from-vN.sql` de `dist/piloto/edge`, donde N es la versión instalada (de 1 a 11). Si ya está en la versión 12, pasa al despliegue de la función.
+Si el esquema está libre, inicialízalo con `dist/piloto/edge/schema.sql`. Si ya existe, consulta `calvario.schema_version`. Para actualizar a la versión 16, haz una copia y usa el archivo `upgrade-from-vN.sql` de `dist/piloto/edge`, donde N es la versión instalada (de 1 a 15). Si ya está en la versión 16, pasa al despliegue de la función.
 
 ```powershell
 npx supabase db query --remote=vsmmpccqaywetuiyhevm --file dist/piloto/edge/schema.sql --yes
@@ -66,6 +66,12 @@ Los músicos pueden solicitar acceso desde **Solicitar acceso** en la pantalla d
 
 En **Gestión → Material**, Dirección puede registrar cada pieza con su código, categoría y estado, prestarla a un miembro activo y registrar la devolución. El historial se conserva al archivar la pieza. Los músicos acceden a **Perfil → Mi material → Pedir material** para consultar las unidades disponibles y enviar o cancelar solicitudes. Dirección y Administración las aprueban o rechazan desde **Gestión → Material**; la aprobación registra el préstamo y descuenta la unidad disponible. En **Gestión → Catálogo musical** Dirección define los instrumentos de la banda y las voces o partes de cada uno, además de los géneros. Al solicitar acceso, se elige un instrumento y, si tiene voces configuradas, una de sus voces.
 
+## Perfil personal
+
+En **Perfil → Ajustes y cuenta → Editar perfil**, cada miembro puede cambiar su nombre, apellidos, apodo, teléfono y dirección, y cargar, sustituir o quitar su foto. La dirección, el teléfono y el apodo se consultan desde la cuenta del titular. El nombre completo se usa en los listados de la banda.
+
+Las nuevas solicitudes de alta generan un aviso privado para Dirección General. Los directores con notificaciones activadas reciben también un push. **Perfil → Herramientas de gestión → Solicitudes** muestra en rojo el número de solicitudes pendientes.
+
 ## Convocatorias
 
 En **Calendario → Nuevo evento → Destinatarios** puedes convocar a toda la banda o combinar miembros individuales y grupos por instrumento. La selección se fija al guardar. Los avisos, las respuestas y la lista de presencia se dirigen a los convocados.
@@ -82,6 +88,22 @@ Para reemplazar un PDF, abre la obra y elige **Subir nueva versión**. Al valida
 
 En **Repertorio → Ver obra → Grabación de la marcha**, los responsables de repertorio pueden subir un MP3, M4A o WAV de hasta 12 MB y añadir un enlace a YouTube. El audio requiere conexión y una cuenta activa. Los eventos enlazan la grabación actual de cada obra.
 
+### Audio para practicar una partitura PDF
+
+En **Repertorio → Ver obra → Partituras**, abre una parte publicada y pulsa **Generar audio**. El proceso toma el PDF existente y deja una pista en revisión. Puedes escucharla, descargar el MusicXML para corregirlo en MuseScore, subir una pista corregida o descartar el borrador. Al pulsar **Publicar audio**, los músicos con acceso a ese PDF ven **Escuchar mi parte** y pueden cambiar la velocidad. Cada versión del PDF tiene su propio audio.
+
+Instala Audiveris y MuseScore Studio en el equipo que va a procesar la cola. Configura las rutas absolutas `CALVARIO_AUDIVERIS` y `CALVARIO_MUSESCORE` como en `.env.example`. Si necesitas reconocer texto impreso, configura también los idiomas de Tesseract en ese equipo. [Instaladores de Audiveris](https://audiveris.github.io/audiveris/_pages/tutorials/install/binaries/) · [Idiomas OCR](https://audiveris.github.io/audiveris/_pages/guides/main/languages/) · [MuseScore Studio en línea de comandos](https://handbook.musescore.org/appendix/command-line-usage)
+
+Arranca el proceso con este comando.
+
+```sh
+npm run score-audio
+```
+
+El proceso usa la misma base que Calvario. Para la demo ejecuta `npm run score-audio -- --demo`, y añade `--once` si quieres procesar un único trabajo y cerrar el conversor. Para el piloto, aplica el esquema vigente de Calvario y configura las variables de conexión privada de Supabase en el equipo del conversor. Mantén el proceso activo para atender la cola desde la web. Cada tarea tiene un directorio temporal que se elimina al terminar y un límite de tiempo. El audio y el MusicXML permanecen en el esquema privado.
+
+Para probar el reconocimiento en la demo, sube un PDF con notas musicales y valídalo desde Repertorio.
+
 ## Conectar Supabase
 
 1. Crea un proyecto de pruebas. En **Connect**, copia la cadena **Session pooler** del puerto 5432. También se admite la conexión directa si tu red tiene IPv6. Sustituye el marcador de contraseña y aplica codificación URL si contiene caracteres reservados.
@@ -94,7 +116,7 @@ Firebase sigue verificando el acceso con Google. Node.js aplica los permisos, si
 
 ### Migrar una base SQLite existente
 
-Detén la instancia que escribe en SQLite durante el cambio o utiliza una copia coherente del archivo de esquema 3 a 14. Prepara primero un destino vacío con `npm run db:setup`, y luego ejecuta:
+Detén la instancia que escribe en SQLite durante el cambio o utiliza una copia coherente del archivo de esquema 3 a 16. Prepara primero un destino vacío con `npm run db:setup`, y luego ejecuta:
 
 ```sh
 npm run db:import -- data/copias/antes-supabase.sqlite
@@ -117,7 +139,7 @@ Para preparar una instancia de piloto, usa `.env.example` como referencia. Confi
 3. Da al servidor credenciales de aplicación de Google para ese proyecto. En desarrollo, puedes apuntar `GOOGLE_APPLICATION_CREDENTIALS` a un archivo privado fuera del repositorio. El servidor verifica la firma, el proyecto y el estado de revocación de la identidad antes de abrir una sesión de Calvario.
 4. Arranca con `node --env-file=.env scripts/serve.mjs`. Para probar con los datos ficticios, usa `node --env-file=.env scripts/demo.mjs`.
 
-Quien ya tenga cuenta inicia sesión con su contraseña y vincula el mismo correo desde **Perfil → Acceso con Google**. Quien use Google por primera vez completa nombre e instrumento y solicita acceso. Dirección aprueba las altas y puede vincularlas a fichas existentes. La recuperación por correo de Calvario se aplica a las cuentas con contraseña.
+Las cuentas que ya tienen acceso con Google pueden seguir entrando con **Continuar con Google**. Las cuentas con correo y contraseña que no se vincularon siguen entrando con su contraseña. Quien solicite acceso con Google completa nombre e instrumento. Dirección aprueba las altas y puede vincularlas a fichas existentes. La recuperación por correo de Calvario se aplica a las cuentas con contraseña.
 
 El acceso habitual con Google aprovecha la sesión del navegador sin forzar el selector. **Usar otra cuenta de Google** permite elegir una distinta. Desde Perfil, **Cerrar sesión / cambiar de cuenta** elimina la sesión de Calvario.
 

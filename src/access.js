@@ -54,9 +54,9 @@ function accessForm(requesting, offline, mailEnabled, values) {
   const assistance = requesting ? '<small class="muted" id="access-password-help">Mínimo 12 caracteres</small>' :
     mailEnabled ? link('¿Olvidaste tu clave?','#/recuperar') : '';
   const description = requesting ? (mailEnabled ? 'Confirma tu correo para continuar.' :
-    'Dirección revisará tu solicitud.') : 'Introduce los datos de tu cuenta de músico.';
+    'Dirección revisará tu solicitud.') : '';
   return '<header class="page-head cinematic-heading"><h1 tabindex="-1">' + (requesting ? 'Solicitar acceso' : 'Inicia sesión') +
-    '</h1><p class="muted">' + description + '</p></header>' +
+    '</h1>' + (description ? '<p class="muted">' + description + '</p>' : '') + '</header>' +
     (offline ? '<p class="callout">Necesitas conexión para entrar o solicitar acceso.</p>' : '') +
     '<form class="stack cinematic-form" id="access-form">' +
     (requesting ? authField('name','Nombre y apellidos','perfil','required autocomplete="name" maxlength="120"') : '') +
@@ -64,19 +64,13 @@ function accessForm(requesting, offline, mailEnabled, values) {
     (requesting ? '<div class="field-grid access-parts">' +
       musicalFields(values) + '</div>' :
       '<label class="auth-remember"><input id="remember-email" type="checkbox"> Recordar mi correo en este dispositivo</label>') +
-    errorRegion + '<button type="submit" class="button primary access-submit">' + icon(requesting ? 'arrow' : 'login') +
-    (requesting ? 'Enviar solicitud' : 'Entrar') + '</button></form>';
+    errorRegion + '</form>';
 }
 
 function accessSwitcher(requesting) {
   return '<nav class="access-switcher" aria-label="Modo de acceso">' +
     '<a href="#/inicio"' + (requesting ? '' : ' aria-current="page"') + '>Iniciar sesión</a>' +
     '<a href="#/solicitud"' + (requesting ? ' aria-current="page"' : '') + '>Solicitar acceso</a></nav>';
-}
-
-function accessFooter(accessRequestsEnabled) {
-  return '<footer class="access-help' + (accessRequestsEnabled ? ' access-help-private' : '') + '">' + icon('shield') +
-    '<p>' + (accessRequestsEnabled ? 'Portal privado para componentes y aspirantes.' : 'Solicita el alta a Dirección.') + '</p></footer>';
 }
 
 function rememberEmail(email) {
@@ -139,18 +133,17 @@ export function access(shell, ctx, route, id) {
     return;
   }
   const google = !member && !ctx.state.offline && ctx.state.google;
-  const federated = google ? '<p class="auth-divider">O accede mediante</p>' +
-    '<form class="google-access" id="google-form">' + errorRegion +
+  const federated = google ? '<form class="google-access" id="google-form">' + errorRegion +
     googleButton('Continuar con Google') +
     '</form>' : '';
   if (member && member.status !== 'active') {
     showAccess(shell,accountStatus(member));
   } else {
-    showAccess(shell,'<div class="cinematic-meta"><p class="eyebrow">Portal de componentes</p>' +
-      '<span class="cinematic-badge">Área privada</span></div>' +
-      (ctx.state.accessRequestsEnabled ? accessSwitcher(requesting) : '') +
+    showAccess(shell,(ctx.state.accessRequestsEnabled ? accessSwitcher(requesting) : '') +
       accessForm(requesting,ctx.state.offline,ctx.state.mailEnabled,ctx.state.catalogValues) +
-      federated + accessFooter(ctx.state.accessRequestsEnabled),true);
+      '<div class="access-actions"><button type="submit" form="access-form" class="button primary access-submit">' +
+      icon(requesting ? 'arrow' : 'login') + (requesting ? 'Enviar solicitud' : 'Entrar') + '</button>' +
+      federated + '</div>' + (ctx.state.accessRequestsEnabled ? '' : '<p class="access-help muted">Solicita el alta a Dirección.</p>'),true);
   }
   const googleForm = shell.querySelector('#google-form');
   if (google && googleForm) bindGoogle(googleForm,google,async idToken => {
@@ -159,6 +152,7 @@ export function access(shell, ctx, route, id) {
       history.replaceState(null,'','#/inicio');
       await ctx.bootstrap();
     } catch (error) {
+      if (error.code === 'link_required') throw new Error('Ya hay una cuenta con ese correo. Entra con tu contraseña de Calvario.');
       if (error.code !== 'profile_required') throw error;
       googleRegistration(shell.querySelector('.access-content'),ctx,idToken);
     }
