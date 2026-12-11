@@ -2,9 +2,10 @@
 
 - Publicación v75 en GitHub Pages (47c196a) y Supabase. Se verificaron los recursos públicos, la salud de la API y el rechazo de la confirmación de lectura sin sesión.
 
-## 2026-12-11 · Botón de cierre del visor
+## 2026-12-11 · Cierre del visor y actualización de los avisos push
 
-- «Cerrar» queda centrado dentro del botón del visor. Caché PWA v76. Pasaron `npm run check` y 48 pruebas generales. Chromium y WebKit verificaron el centrado y el cierre. Pendiente de publicación.
+- «Cerrar» queda centrado dentro del botón del visor. El aviso general de la banda tiene un texto propio. El service worker se activa tras guardar sus recursos, aunque haya ventanas abiertas con la versión anterior.
+- Caché PWA v76 publicada en GitHub Pages (`e025c33`). Pasaron `npm run check` y 48 pruebas generales. Chromium y WebKit verificaron el centrado y el cierre. Se comprobaron los textos y la activación del service worker en los recursos públicos.
 
 ## 2026-12-11 · Acciones de partitura y convocatorias por WhatsApp
 
