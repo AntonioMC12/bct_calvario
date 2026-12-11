@@ -105,9 +105,9 @@ export function bindGoogle(form,config,useToken,{ login = false } = {}) {
 
 export function googleRegistration(container, ctx, idToken) {
   container.innerHTML = header('Solicitar acceso con Google','Indica cómo participas en la banda.') +
-    '<form class="stack">' +
+    '<form class="stack cinematic-form google-registration">' +
     field('name','Nombre y apellidos','required autocomplete="name" maxlength="120"') +
-    musicalFields(ctx.state.catalogValues) +
+    '<div class="field-grid access-parts">' + musicalFields(ctx.state.catalogValues) + '</div>' +
     errorRegion + '<div class="actions">' + button('Enviar solicitud') +
     button('Volver al acceso','secondary','type="button" id="cancel-google"') + '</div></form>';
   bindMusicalFields(container.querySelector('form'),ctx.state.catalogValues);

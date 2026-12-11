@@ -332,6 +332,9 @@ function noticeEventPreview(notice,events) {
     (event.meeting ? '<p>' + icon('compass') + '<span>' + esc(event.meeting) + '</span></p>' : '') + '</div>' +
     '<a class="button quiet event-action" href="' + href + '">Ver evento' + icon('right') + '</a></section>';
 }
+const accessRequestsHref = '#/gestion/solicitudes';
+const accessRequestsCard = '.management-group a[href="' + accessRequestsHref + '"]';
+
 function bindNotices(content, id) {
   const data = state.data;
   if (id) {
@@ -341,6 +344,8 @@ function bindNotices(content, id) {
       header(notice.title, displayTime(notice.created_at), '', 'Aviso') +
       (notice.message ? '<p class="pre notice-message">' + (notice.markup ? renderNoticeText(notice.markup) : esc(notice.message)) + '</p>' : '') +
       noticeEventPreview(notice,data.events) +
+      (notice.kind === 'access_request' && canManage(state.member.role) && !state.offline ?
+        actionLink('Revisar solicitudes',accessRequestsHref) : '') +
       (notice.sent_only ? pill('Enviado') : notice.read_at ? pill('Lectura confirmada · ' + displayTime(notice.read_at),'good') :
         state.offline ? pill('Pendiente de lectura','waiting') : '<form class="stack" data-confirm-reading>' +
           errorRegion + '<button class="button primary">' + icon('check-ring') + 'Confirmar lectura</button>' +
@@ -461,6 +466,29 @@ function updateNoticeCount() {
   badge.closest('a').setAttribute('aria-label', count ? 'Avisos, ' + count + ' sin leer' : 'Avisos');
 }
 
+function showRequestCount() {
+  const card = shell.querySelector(accessRequestsCard);
+  if (!card) return;
+  const count = state.data.pendingAccessRequests ?? 0;
+  card.toggleAttribute('data-pending',count > 0);
+  const summary = card.querySelector('.muted');
+  summary.setAttribute('aria-live','polite');
+  const label = count === 1 ? '1 solicitud pendiente' : count ? count + ' solicitudes pendientes' : 'Revisar nuevas incorporaciones';
+  if (summary.textContent !== label) summary.textContent = label;
+}
+
+let checkingRequests;
+function refreshRequestCount() {
+  const data = state.data;
+  if (checkingRequests || document.hidden || !navigator.onLine || state.offline ||
+      !shell.querySelector(accessRequestsCard)) return;
+  checkingRequests = api('/management/request-count').then(({ pending }) => {
+    if (state.data !== data) return;
+    data.pendingAccessRequests = pending;
+    showRequestCount();
+  }).catch(() => {}).finally(() => { checkingRequests = undefined; });
+}
+
 async function render() {
   stopRecording();
   const token = ++rendering;
@@ -525,6 +553,8 @@ async function render() {
     content.innerHTML = empty(error.message) + actionLink('Volver al inicio','#/inicio','left');
   }
   if (token === rendering) {
+    showRequestCount();
+    refreshRequestCount();
     const page = [route,id,action].join('/');
     if (lastPage !== page) content.classList.add('view-enter');
     lastPage = page;
@@ -536,7 +566,12 @@ async function render() {
   }
 }
 
-window.addEventListener('hashchange', () => { window.scrollTo(0,0); render(); });
+const inNotices = () => /^#\/?avisos(?:\/|$)/.test(location.hash);
+window.addEventListener('hashchange', () => {
+  window.scrollTo(0,0);
+  if (inNotices() && state.member?.status === 'active' && navigator.onLine) bootstrap();
+  else render();
+});
 window.addEventListener('online', bootstrap);
 window.addEventListener('offline', () => {
   if (state.member && !state.offline) toast('Sin conexión. Se mostrarán los datos guardados.');
@@ -544,8 +579,11 @@ window.addEventListener('offline', () => {
   updateConnectionBanner();
 });
 window.addEventListener('focus', () => {
-  if (navigator.onLine && localSignoutPending()) bootstrap();
+  if (navigator.onLine && (localSignoutPending() || (inNotices() && state.member?.status === 'active'))) bootstrap();
+  else refreshRequestCount();
 });
+document.addEventListener('visibilitychange',refreshRequestCount);
+setInterval(refreshRequestCount,30000);
 setInterval(() => {
   if (navigator.onLine && localSignoutPending()) bootstrap();
 }, 5000);

@@ -191,6 +191,7 @@ export async function management(content, ctx, mode, action) {
       const detail = member.name + ' · ' + member.email + (target ? ' · Vincular a ' + roster[target] : '');
       if (!await ctx.confirmAction(label + ' solicitud', detail, label)) return;
       await ctx.api('/requests/' + member.id,'PUT',{ status,memberId:target });
+      await ctx.refresh();
       ctx.toast(target ? 'Cuenta vinculada a la ficha' : status === 'active' ? 'Solicitud aprobada' : 'Solicitud rechazada');
       await management(content,ctx,mode);
     });
