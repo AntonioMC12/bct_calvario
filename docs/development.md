@@ -2,6 +2,26 @@
 
 - Publicación v75 en GitHub Pages (47c196a) y Supabase. Se verificaron los recursos públicos, la salud de la API y el rechazo de la confirmación de lectura sin sesión.
 
+## 2026-12-11 · Vídeo de instalación en iOS
+
+- En iPhone y iPad, Calvario muestra una guía de instalación al entrar desde un navegador. Incluye un vídeo de 15 segundos con las capturas aportadas y los pasos en texto. Se puede cerrar y aparece una vez por sesión de navegación. El vídeo se carga al reproducirlo. Caché PWA v80.
+- Pasaron `npm run check` y 48 pruebas generales. Chromium y WebKit verificaron el aviso en modo navegador de iOS, el cierre y la ausencia del vídeo en modo instalado, Android y escritorio. Chromium comprobó la duración y la lectura por rangos. Pendiente de publicación.
+
+## 2026-12-11 · Resumen de asistencia por instrumento y voz
+
+- En Asistentes, el resumen desplegable muestra una tarjeta por instrumento y voz. La intención y la presencia real tienen tres recuentos con etiquetas visibles. Las tarjetas se apilan en móvil y se distribuyen en columnas cuando cabe. Caché PWA v79.
+- Pasaron `npm run check` y 48 pruebas generales. Chromium y WebKit verificaron el ajuste entre 320 y 900 px y los recuentos frente a los datos del listado. Pendiente de publicación.
+
+## 2026-12-11 · Plazo de asistencia y permisos de compartir
+
+- Los convocados pueden responder y cambiar su intención hasta la medianoche que cierra el día de inicio en Madrid. En Inicio aparecen las convocatorias de hoy que ya han comenzado. La lista de presencia se abre al comenzar el evento. Compartir por WhatsApp solo se muestra a Dirección General. Caché PWA v78.
+- Pasaron `npm run check`, 48 pruebas generales y 40 en PostgreSQL. Chromium verificó la respuesta desde Inicio tras la hora de comienzo, el acceso a la lista y la visibilidad de WhatsApp para Dirección General y músicos. Pendiente de publicación.
+
+## 2026-12-11 · Resumen de convocatoria por WhatsApp
+
+- Compartir por WhatsApp prepara el título, la fecha, el horario, la ubicación, el punto de encuentro y la descripción. El mensaje ya no añade un enlace a Calvario. Caché PWA v77.
+- Pasaron `npm run check` y 48 pruebas generales. Chromium verificó el texto generado desde una convocatoria de prueba. Pendiente de publicación.
+
 ## 2026-12-11 · Cierre del visor y actualización de los avisos push
 
 - «Cerrar» queda centrado dentro del botón del visor. El aviso general de la banda tiene un texto propio. El service worker se activa tras guardar sus recursos, aunque haya ventanas abiertas con la versión anterior.
@@ -500,7 +520,7 @@ Las referencias de producto son la ERF 1.1, el manual de marca 1.1 y el brief de
 
 - JavaScript nativo y Node.js 24 con el módulo SQLite integrado para ejecutar el núcleo de forma reproducible. Los PDF se guardan privados en SQLite, junto con su huella y estado. El alojamiento y los proveedores siguen pendientes en DP13.
 - Los roles excluyentes aplican el mínimo de la matriz. Solo administración edita formaciones y carga partituras. Solo dirección corrige a otros, registra presencia, publica avisos y valida partituras. Los responsables se aprovisionan mediante CLI local, sin asignación de roles desde la interfaz. La baja operativa se limita a músicos.
-- Se guardan instantes UTC y se muestran en Europe/Madrid. Los cambios propios se aceptan hasta el inicio según la hora del servidor y se cierran en una cancelación. El servidor rechaza versiones en conflicto. Un reintento de la última operación aceptada recibe el mismo resultado sin escribir de nuevo. Como regla de prueba, la presencia puede registrarse desde que empieza un evento sin cancelar.
+- Se guardan instantes UTC y se muestran en Europe/Madrid. Los cambios propios se aceptan durante el día de inicio según la hora del servidor y se cierran en una cancelación. El servidor rechaza versiones en conflicto. Un reintento de la última operación aceptada recibe el mismo resultado sin escribir de nuevo. Como regla de prueba, la presencia puede registrarse desde que empieza un evento sin cancelar.
 - Los adjuntos son PDF de hasta 5 MiB. Un lote admite hasta 20 PDF y conserva el resultado por archivo. Se detectan duplicados por contenido y asignación. La distribución del archivo musical requiere validación del director.
 - El recordatorio es opcional y su formulario propone 120 minutos al activarlo. Se aplica solo a eventos sin cancelar y todavía futuros. Cambiar el inicio o la antelación recalcula la programación. La lectura requiere confirmación expresa.
 - Para la prueba local, la instantánea offline se puede abrir durante 24 horas. Incluye eventos de los últimos 30 y próximos 90 días, hasta 50 avisos de los últimos 30 días y el catálogo publicado. Se pueden guardar hasta 20 partituras por cuenta. La sesión se revisa al reconectar. Una salida sin red retira los datos de la app y revoca la sesión en servidor al recuperar conexión. Las copias exportadas quedan bajo control de quien las descargó.

@@ -2,7 +2,7 @@ import { randomUUID } from 'node:crypto';
 import { Buffer } from 'node:buffer';
 import { transaction } from './store.mjs';
 import { choice, HttpError, integer, requireThat, text } from './http.mjs';
-import { madridInstant } from '../src/time.js';
+import { canRespondToEvent, madridInstant } from '../src/time.js';
 import { canManage, canManageEvents, canTakeAttendance } from '../src/roles.js';
 import { normalizeItinerary } from '../src/itinerary.js';
 
@@ -294,8 +294,8 @@ export async function saveIntention(db, actor, eventId, memberId, input) {
       current.updated_by === actor.id && current.value === value && current.reason === reason) {
       return { value, reason, version };
     }
-    if (!correction) requireThat(!event.cancelled && event.starts > now(), 409,
-      'La convocatoria ya ha empezado o está cancelada.', 'closed');
+    if (!correction) requireThat(canRespondToEvent(event), 409,
+      'El plazo de respuesta ha terminado o la convocatoria está cancelada.', 'closed');
     requireThat(version === input.version, 409, 'La respuesta se ha modificado desde que la abriste.', 'conflict');
     if (!correction && value !== 'unset') await confirmEventNotices(db,eventId,memberId);
     if (current?.value === value && current.reason === reason) return { value, reason, version };

@@ -10,6 +10,11 @@ export function localMinute(date) {
   return p.year + '-' + p.month + '-' + p.day + 'T' + p.hour + ':' + p.minute;
 }
 
+export function canRespondToEvent(event, at = Date.now()) {
+  return !event.cancelled &&
+    localMinute(at).slice(0,10) <= localMinute(event.starts).slice(0,10);
+}
+
 export function madridInstant(value) {
   if (!/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/.test(value)) return null;
   const guess = Date.parse(value + 'Z');

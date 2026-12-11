@@ -5,7 +5,7 @@ import { testStore } from '../scripts/test-store.mjs';
 import { hashPassword } from '../server/security.mjs';
 import { createAppServer } from '../scripts/serve.mjs';
 import { samplePdf } from '../scripts/sample-pdf.mjs';
-import { localMinute, madridInstant } from '../src/time.js';
+import { canRespondToEvent, localMinute, madridInstant } from '../src/time.js';
 import { sendDueReminders } from '../server/events.mjs';
 import { unzipSync } from 'fflate';
 import { samePart } from '../src/parts.js';
@@ -355,7 +355,7 @@ test('la lista se puede habilitar por evento y conserva las presencias registrad
   assert.equal((await director('/events/' + futureRoll.data.id + '/presence','PUT',marks)).status,409);
 });
 
-test('presencia real independiente y cierre al inicio', async () => {
+test('la intención cierra al terminar el día en Madrid y la presencia es independiente', async () => {
   const past = (await admin('/events','POST',previous)).data;
   const path = '/events/' + past.id;
   assert.equal((await musician(path + '/intention','PUT',{ value:'yes', version:0 })).data.code,'closed');
@@ -369,6 +369,18 @@ test('presencia real independiente y cierre al inicio', async () => {
   assert.equal((await admin(path + '/presence','PUT',updates)).status,200);
   assert.equal((await history()).intention,'yes');
   assert.equal((await history()).presence,'absent');
+
+  const start = localMinute(Date.now()).slice(0,10) + 'T00:00';
+  const today = await admin('/events','POST',{
+    ...previous, title:'Convocatoria de hoy', starts:start, ends:start.replace('T00:00','T01:00'), roll_call:false,
+  });
+  assert.equal(today.status,201);
+  const intention = '/events/' + today.data.id + '/intention';
+  assert.equal((await musician(intention,'PUT',{ value:'yes', version:0 })).status,200);
+  assert.equal((await musician(intention,'PUT',{ value:'no', version:1 })).status,200);
+  const summer = { starts:'2026-07-07T17:00:00.000Z', cancelled:0 };
+  assert.equal(canRespondToEvent(summer,'2026-07-07T21:59:59.999Z'),true);
+  assert.equal(canRespondToEvent(summer,'2026-07-07T22:00:00.000Z'),false);
 });
 
 test('cambio de horario, cancelación, recordatorio y confirmación individual de lectura', async () => {

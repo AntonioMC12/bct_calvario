@@ -15,6 +15,7 @@ import { backend, captureSession, clearSession, hosted, openPrivateLink, suspend
 import { canManage } from './roles.js';
 import { renderNoticeText, showNoticePoll } from './notice-ui.js';
 import { editProfile, profileAvatar } from './profile.js';
+import { canRespondToEvent } from './time.js';
 
 const shell = document.querySelector('#shell');
 const dialog = document.querySelector('#dialog');
@@ -191,6 +192,7 @@ async function sync() {
 }
 
 async function respond(event, value, reason) {
+  if (!canRespondToEvent(event)) throw new Error('El plazo de respuesta ha terminado o la convocatoria está cancelada.');
   const update = { value, reason, version: event.intention_version, key: crypto.randomUUID() };
   if (!state.offline) {
     try {
@@ -257,9 +259,12 @@ async function signIn(requesting, input) {
 }
 
 function home(data) {
-  const upcoming = data.events.filter(event => !event.cancelled && Date.parse(event.starts) > Date.now());
+  const at = Date.now();
+  const upcoming = data.events.filter(event => !event.cancelled && Date.parse(event.starts) > at);
+  const startedToday = data.events.filter(event => event.invited !== 0 &&
+    Date.parse(event.starts) <= at && canRespondToEvent(event,at)).reverse();
   const [next] = upcoming;
-  const rehearsal = upcoming.find(event => event.type === 'Ensayo' && event.invited !== 0);
+  const rehearsal = [...startedToday,...upcoming].find(event => event.type === 'Ensayo' && event.invited !== 0);
   const unread = data.notices.filter(item => !item.read_at && !item.sent_only);
   const memberPart = instrument(data.member);
   const personal = data.works.flatMap(work => work.scores.filter(file => matchesScore(file, data.member))
@@ -269,8 +274,10 @@ function home(data) {
     '<time datetime="' + dayKey(date) + '">' + fullDate(date) + '</time></header>' +
     '<div class="home-grid"><section>' + sectionTitle('Próximo evento', actionLink('Ver calendario','#/calendario'), 'calendario') +
     (next ? eventCard(next, state.pending[next.id], { featured:true, quick:next === rehearsal }) : empty('No hay próximas convocatorias.')) +
-    (rehearsal && rehearsal !== next ? '<div class="home-rehearsal">' + sectionTitle('Próximo ensayo') +
+    (rehearsal && rehearsal !== next && !startedToday.includes(rehearsal) ? '<div class="home-rehearsal">' + sectionTitle('Próximo ensayo') +
       eventCard(rehearsal,state.pending[rehearsal.id],{ featured:true, quick:true }) + '</div>' : '') +
+    (startedToday.length ? '<div class="home-rehearsal stack">' + sectionTitle('Convocatorias de hoy') +
+      startedToday.map(event => eventCard(event,state.pending[event.id],{ featured:true, quick:event === rehearsal })).join('') + '</div>' : '') +
     '</section><div class="home-sections">' +
     (unread.length ? '<section class="home-notices">' + sectionTitle('Avisos', actionLink('Ver todos','#/avisos'), 'announce',
       pill(unread.length + (unread.length === 1 ? ' nuevo' : ' nuevos'), 'accent')) +
@@ -310,7 +317,7 @@ function bindHome(content) {
     const value = trigger?.value;
     if (value !== 'yes' && value !== 'no') return;
     const event = state.data?.events.find(item => item.id === id);
-    if (!event || event.cancelled || Date.parse(event.starts) <= Date.now()) {
+    if (!event) {
       throw new Error('Las respuestas están cerradas para este ensayo.');
     }
     const pending = state.pending[id];
@@ -539,12 +546,11 @@ async function render({ loadingNotice = false } = {}) {
   const [rawRoute, id, action] = location.hash.replace(/^#\/?/,'').split('/');
   const route = rawRoute || 'inicio';
   if (mailRoutes.includes(route) || state.member?.status !== 'active' || !state.data) {
-    updateInstallGuide(false);
     lastPage = undefined;
     access(shell, { state, api, bootstrap, toast, logout, signIn }, route, id);
+    updateInstallGuide(false, !state.member && !mailRoutes.includes(route));
     return;
   }
-  if (route !== 'inicio') updateInstallGuide(false);
   const active = route === 'gestion' ? 'perfil' : route;
   const pageLabel = route === 'gestion' ? 'Gestión' : destinations.find(([key]) => key === route)?.[1] ?? 'Calvario';
   const nav = destinations.map(([key,label]) => '<a href="#/' + key + '" ' +
@@ -606,7 +612,7 @@ async function render({ loadingNotice = false } = {}) {
     const pageTitle = route === 'inicio' ? 'Inicio' : heading?.textContent;
     document.title = pageTitle ? pageTitle + ' · Calvario' : 'Calvario';
     heading?.focus({ preventScroll: true });
-    if (route === 'inicio') updateInstallGuide(true);
+    updateInstallGuide(route === 'inicio',true);
   }
 }
 
