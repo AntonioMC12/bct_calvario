@@ -17,15 +17,18 @@ export function showPdfViewer(file,ctx) {
     '</h2><p class="muted">' + esc([file.instrument,file.voice].filter(Boolean).join(' · ')) + '</p></div>' +
     '<button type="button" class="button quiet" data-close aria-label="Cerrar visor">' + icon('close') + 'Cerrar</button></header>' +
     '<div class="pdf-toolbar" id="pdf-viewer-toolbar" role="group" aria-label="Controles de la partitura">' +
-    '<button type="button" class="button secondary" data-prev aria-label="Página anterior" disabled>‹</button>' +
+    '<div class="pdf-toolbar-group pdf-pagination" role="group" aria-label="Páginas">' +
+    '<button type="button" class="button quiet" data-prev aria-label="Página anterior" disabled>' + icon('left') + '</button>' +
     '<span data-page aria-live="polite">Cargando…</span>' +
-    '<button type="button" class="button secondary" data-next aria-label="Página siguiente" disabled>›</button>' +
+    '<button type="button" class="button quiet" data-next aria-label="Página siguiente" disabled>' + icon('right') + '</button></div>' +
+    '<div class="pdf-toolbar-group pdf-zoom" role="group" aria-label="Zoom">' +
     '<button type="button" class="button quiet" data-out aria-label="Reducir zoom" disabled>−</button>' +
-    '<button type="button" class="button quiet" data-fit disabled>Ajustar</button>' +
-    '<button type="button" class="button quiet" data-in aria-label="Ampliar zoom" disabled>+</button>' +
+    '<button type="button" class="button quiet" data-fit aria-label="Ajustar al ancho" disabled>Ajustar</button>' +
+    '<button type="button" class="button quiet" data-in aria-label="Ampliar zoom" disabled>+</button></div>' +
+    '<div class="pdf-toolbar-group pdf-actions" role="group" aria-label="Acciones del visor">' +
     '<button type="button" class="button secondary" data-fullscreen aria-label="Pantalla completa" title="Pantalla completa">' +
     icon('expand') + '<span>Pantalla completa</span></button>' +
-    '<button type="button" class="button secondary" data-download aria-label="Descargar partitura" disabled>' + icon('download') + '<span>Descargar</span></button></div>' +
+    '<button type="button" class="button secondary" data-download aria-label="Descargar partitura" disabled>' + icon('download') + '<span>Descargar</span></button></div></div>' +
     '<p class="pdf-feedback muted" role="status">Cargando partitura…</p><div class="pdf-paper" tabindex="0" aria-label="Partitura">' +
     '<canvas role="img" aria-label="Página de la partitura"></canvas></div>' +
     '<button type="button" class="button secondary pdf-controls-toggle" hidden aria-expanded="true" ' +
@@ -35,6 +38,7 @@ export function showPdfViewer(file,ctx) {
   const origin = document.activeElement;
   const paper = dialog.querySelector('.pdf-paper');
   const frame = dialog.querySelector('.pdf-viewer-frame');
+  const toolbar = dialog.querySelector('.pdf-toolbar');
   const fullscreen = dialog.querySelector('[data-fullscreen]');
   const controlsToggle = dialog.querySelector('.pdf-controls-toggle');
   const canvas = dialog.querySelector('canvas');
@@ -45,6 +49,10 @@ export function showPdfViewer(file,ctx) {
   function pageWidth() {
     const {paddingLeft,paddingRight} = getComputedStyle(paper);
     return Math.max(120,paper.clientWidth - parseFloat(paddingLeft) - parseFloat(paddingRight));
+  }
+  function positionToolbar() {
+    if (compactViewer.matches) paper.after(toolbar);
+    else feedback.before(toolbar);
   }
   const resize = new ResizeObserver(() => {
     if (!drawing && pageWidth() !== renderedWidth) render();
@@ -92,6 +100,7 @@ export function showPdfViewer(file,ctx) {
     rendering?.cancel();
     resize.disconnect();
     document.removeEventListener('fullscreenchange',syncFullscreen);
+    compactViewer.removeEventListener('change',positionToolbar);
     loading?.destroy().catch(() => {});
     dialog.close();
     dialog.remove();
@@ -113,6 +122,8 @@ export function showPdfViewer(file,ctx) {
   fullscreen.onclick = toggleFullscreen;
   controlsToggle.onclick = () => showControls(dialog.classList.contains('controls-hidden'));
   dialog.querySelector('[data-close]').onclick = close;
+  positionToolbar();
+  compactViewer.addEventListener('change',positionToolbar);
   dialog.showModal();
   resize.observe(paper);
   function ready(busy) {

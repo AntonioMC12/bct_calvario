@@ -10,13 +10,11 @@ export function stopRecording() {
 
 window.addEventListener('calvario:private-cleared',stopRecording);
 
-export function audioPlayer(path, title, { label = 'Reproducir audio', practice = false } = {}) {
+function audioPlayer(path, title) {
   return '<div class="recording-player" data-recording="' + esc(path) + '">' +
-    button(label,'secondary','type="button"') +
+    button('Reproducir audio','secondary','type="button"') +
     '<p class="muted" role="status" hidden></p><audio controls preload="none" hidden aria-label="' +
-    esc(title) + '"></audio>' + (practice ? '<label class="practice-speed" hidden>Velocidad' +
-      '<select aria-label="Velocidad"><option value="0.5">0,5×</option><option value="0.75">0,75×</option><option value="1" selected>1×</option>' +
-      '<option value="1.25">1,25×</option></select></label>' : '') + '</div>';
+    esc(title) + '"></audio></div>';
 }
 
 export function recordingControls(work, offline = false) {
@@ -32,8 +30,6 @@ export function bindRecordings(content,ctx) {
     const sound = player.querySelector('audio');
     const control = player.querySelector('button');
     const status = player.querySelector('[role="status"]');
-    const speed = player.querySelector('select');
-    if (speed) speed.onchange = () => { sound.playbackRate = Number(speed.value); };
     control.onclick = async () => {
       if (control.disabled) return;
       stopRecording();
@@ -46,7 +42,6 @@ export function bindRecordings(content,ctx) {
         sound.load();
         if (url) URL.revokeObjectURL(url);
         sound.hidden = status.hidden = true;
-        if (speed) speed.closest('label').hidden = true;
         control.hidden = control.disabled = false;
       };
       control.disabled = true;
@@ -68,10 +63,6 @@ export function bindRecordings(content,ctx) {
         url = URL.createObjectURL(blob);
         sound.src = url;
         sound.hidden = false;
-        if (speed) {
-          speed.closest('label').hidden = false;
-          sound.playbackRate = Number(speed.value);
-        }
         if (document.activeElement === control) sound.focus();
         status.hidden = control.hidden = true;
         await sound.play().catch(() => {});

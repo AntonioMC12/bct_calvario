@@ -1,8 +1,28 @@
 const app = new URL(self.registration.scope);
 const cachePrefix = 'calvario-shell-' + app.pathname + ':';
-const SHELL = cachePrefix + 'v70';
+const SHELL = cachePrefix + 'v75';
 const pushCache = 'calvario-device-push' + (app.pathname === '/' ? '' : app.pathname);
 const pushBinding = new URL('_calvario-push-binding',app).href;
+const notificationCopy = new Map([
+  ['event_created',['Nueva convocatoria','Consulta el evento y sus detalles en Calvario.']],
+  ['event_rescheduled',['Cambio de horario','Consulta la nueva hora de la convocatoria.']],
+  ['event_cancelled',['Evento cancelado','Consulta los detalles de la cancelación en Calvario.']],
+  ['access_request',['Calvario · Nueva solicitud','Hay una solicitud de acceso para revisar.']],
+  ['material_request',['Nueva solicitud de material','Hay una petición pendiente de revisar.']],
+  ['poll',['Nueva encuesta','Abre Calvario para consultar la encuesta y votar.']],
+]);
+
+function notificationText({ kind, reminder }) {
+  if (kind === 'event_reminder') {
+    const title = reminder?.rehearsal ? 'Recordatorio de ensayo' : 'Recordatorio de evento';
+    const minutes = reminder?.minutes;
+    const body = typeof reminder?.title === 'string' && reminder.title && Number.isSafeInteger(minutes) && minutes > 0 ?
+      '«' + reminder.title + '» empieza en ' + minutes + (minutes === 1 ? ' minuto.' : ' minutos.') :
+      'Tu convocatoria empieza pronto. Consulta los detalles en Calvario.';
+    return [title, body];
+  }
+  return notificationCopy.get(kind) ?? ['Calvario','Tienes un aviso nuevo en la aplicación.'];
+}
 const assets = ['/', '/manifest.webmanifest', '/public/escudo.png', '/public/escudo_calvario_vector.svg', '/public/icon-192.png', '/public/icon-512.png',
   '/public/inter.woff2', '/public/cinzel.woff2', '/public/plus-jakarta-sans.woff2', '/public/login-hero.jpg',
   '/src/main.js', '/src/ui.js', '/src/roles.js', '/src/time.js', '/src/storage.js', '/src/styles.css', '/src/theme.js', '/src/profile.js',
@@ -41,11 +61,11 @@ self.addEventListener('push', event => {
     if (!payload || !/^[0-9a-f-]{36}$/.test(payload.notice) || !/^[0-9a-f-]{36}$/.test(payload.binding)) return;
     const local = await (await caches.open(pushCache)).match(pushBinding);
     if (!local || await local.text() !== payload.binding) return;
-    const request = payload.kind === 'access_request';
-    await self.registration.showNotification(request ? 'Calvario · Nueva solicitud' : 'Calvario',{
-      body:request ? 'Hay una solicitud de acceso para revisar.' : 'Tienes un aviso nuevo en la aplicación.',
+    const [title, body] = notificationText(payload);
+    await self.registration.showNotification(title,{
+      body,
       icon:new URL('public/icon-192.png',app).href,
-      tag:'calvario-' + payload.notice, data:{ notice:payload.notice, binding:payload.binding },
+      tag:'calvario-' + payload.notice, data:{ notice:payload.notice, binding:payload.binding, kind:payload.kind },
     });
   })());
 });
@@ -53,11 +73,11 @@ self.addEventListener('push', event => {
 self.addEventListener('notificationclick', event => {
   event.notification.close();
   event.waitUntil((async () => {
-    const { notice, binding } = event.notification.data ?? {};
+    const { notice, binding, kind } = event.notification.data ?? {};
     if (!/^[0-9a-f-]{36}$/.test(notice) || !/^[0-9a-f-]{36}$/.test(binding)) return;
     const local = await (await caches.open(pushCache)).match(pushBinding);
     if (!local || await local.text() !== binding) return;
-    const target = new URL('#/avisos/' + notice,app).href;
+    const target = new URL(kind === 'material_request' ? '#/gestion/material' : '#/avisos/' + notice,app).href;
     const windows = await self.clients.matchAll({ type:'window',includeUncontrolled:true });
     const window = windows.find(client => client.url.startsWith(app.href));
     if (window) {
