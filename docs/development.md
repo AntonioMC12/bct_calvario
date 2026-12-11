@@ -4,11 +4,12 @@
 
 - RF01–RF08 y RF33–RF36. Las altas por correo o Google crean un aviso privado para las cuentas activas de Dirección General en la misma transacción de la solicitud. El push reutiliza la cola existente y llega a los dispositivos suscritos. La notificación abre el aviso y desde él se puede ir a Solicitudes. El aviso y el push muestran textos genéricos.
 - Perfil y Gestión resaltan Solicitudes mientras haya pendientes. El contador incluye las solicitudes cuyo correo aún debe confirmarse y se actualiza al volver a la pantalla y periódicamente mientras está visible. La lectura del aviso y la resolución de la solicitud son independientes.
-- SQLite v18, esquema Calvario de PostgreSQL v16 y caché PWA v65. Pasaron `npm run check`, 47 pruebas generales y 39 con PostgreSQL. Chromium y WebKit verificaron el indicador, el aviso y la aprobación con datos ficticios. El envío del push y su apertura se verificaron con un proveedor simulado. Queda pendiente migrar y publicar en el piloto.
+- SQLite v18, esquema Calvario de PostgreSQL v16 y caché PWA v65. Pasaron `npm run check`, 47 pruebas generales y 39 con PostgreSQL. Chromium y WebKit verificaron el indicador, el aviso y la aprobación con datos ficticios. El envío del push y su apertura se verificaron con un proveedor simulado.
+- Piloto publicado con `a801475` en la API y `f90affd` en GitHub Pages. Se guardó una copia privada antes de migrar al esquema 16. Se verificaron la API, la protección del contador, la tarea programada de push y la versión v65 servida por Pages. En la comprobación de producción aún no había dispositivos suscritos para Dirección General. [Despliegue de Pages](https://github.com/AntonioMC12/bct_calvario/actions/runs/48759361785)
 
 ## 2026-12-11 · Pantalla de entrada sin desplazamiento
 
-- RF01–RF04 y RF41. Se aumenta la separación de los campos en Iniciar sesión y Solicitar acceso. El encabezado y la disposición de controles se adaptan a pantallas bajas y al modo horizontal para que los formularios de entrada ocupen una sola pantalla. En horizontal y a poca altura, los errores aparecen en la zona de la imagen para mantener accesibles los botones. Caché PWA v64.
+- RF01–RF04 y RF41. Se aumenta la separación de los campos en Iniciar sesión y Solicitar acceso. El encabezado y la disposición de controles se adaptan a pantallas bajas y al modo horizontal para que los formularios de entrada ocupen una sola pantalla. En horizontal y a poca altura, los errores aparecen en la zona de la imagen para mantener accesibles los botones. El ajuste se publicó en la caché PWA v65.
 - Chromium y WebKit verificaron el inicio de sesión, el envío de solicitudes, la entrada al alta con Google y los errores sin desplazamiento, incluidos formatos de 320 × 480 y 568 × 320 px. En Chromium se comprobaron también los márgenes de seguridad simulados.
 
 ## 2026-12-11 · Edición del perfil personal
