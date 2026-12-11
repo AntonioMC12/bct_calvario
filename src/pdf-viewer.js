@@ -15,7 +15,7 @@ export function showPdfViewer(file,ctx) {
   dialog.setAttribute('aria-labelledby','pdf-viewer-title');
   dialog.innerHTML = '<div class="pdf-viewer-frame"><header class="pdf-viewer-head" id="pdf-viewer-head"><div><h2 id="pdf-viewer-title">' + esc(file.title || file.name) +
     '</h2><p class="muted">' + esc([file.instrument,file.voice].filter(Boolean).join(' · ')) + '</p></div>' +
-    '<button type="button" class="button quiet" data-close aria-label="Cerrar visor">' + icon('close') + 'Cerrar</button></header>' +
+    '<button type="button" class="button quiet" data-close aria-label="Cerrar visor">Cerrar</button></header>' +
     '<div class="pdf-toolbar" id="pdf-viewer-toolbar" role="group" aria-label="Controles de la partitura">' +
     '<div class="pdf-toolbar-group pdf-pagination" role="group" aria-label="Páginas">' +
     '<button type="button" class="button quiet" data-prev aria-label="Página anterior" disabled>' + icon('left') + '</button>' +

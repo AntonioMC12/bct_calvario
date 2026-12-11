@@ -1,6 +1,6 @@
 const app = new URL(self.registration.scope);
 const cachePrefix = 'calvario-shell-' + app.pathname + ':';
-const SHELL = cachePrefix + 'v75';
+const SHELL = cachePrefix + 'v76';
 const pushCache = 'calvario-device-push' + (app.pathname === '/' ? '' : app.pathname);
 const pushBinding = new URL('_calvario-push-binding',app).href;
 const notificationCopy = new Map([
@@ -21,7 +21,7 @@ function notificationText({ kind, reminder }) {
       'Tu convocatoria empieza pronto. Consulta los detalles en Calvario.';
     return [title, body];
   }
-  return notificationCopy.get(kind) ?? ['Calvario','Tienes un aviso nuevo en la aplicación.'];
+  return notificationCopy.get(kind) ?? ['Nuevo aviso de la banda','Abre Calvario para leer el aviso.'];
 }
 const assets = ['/', '/manifest.webmanifest', '/public/escudo.png', '/public/escudo_calvario_vector.svg', '/public/icon-192.png', '/public/icon-512.png',
   '/public/inter.woff2', '/public/cinzel.woff2', '/public/plus-jakarta-sans.woff2', '/public/login-hero.jpg',
@@ -37,7 +37,11 @@ assets.push(...fonts.map(name => new URL('public/pdfjs/standard_fonts/' + name,a
 const assetPaths = new Set(assets);
 
 self.addEventListener('install', event => {
-  event.waitUntil(caches.open(SHELL).then(cache => cache.addAll(assets.map(url => new Request(url,{ cache:'reload' })))));
+  event.waitUntil((async () => {
+    const cache = await caches.open(SHELL);
+    await cache.addAll(assets.map(url => new Request(url,{ cache:'reload' })));
+    await self.skipWaiting();
+  })());
 });
 
 self.addEventListener('activate', event => {
