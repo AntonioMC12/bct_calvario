@@ -42,8 +42,8 @@ export async function notify(db, title, message, event = null, author = null, pu
   const id = randomUUID();
   return transaction(db, async () => {
     await db.prepare('INSERT INTO notices VALUES (?, ?, ?, ?, ?, ?)').run(id, title, message, now(), event, author);
-    if (publication) await db.prepare('INSERT INTO notice_content(notice_id, markup, poll) VALUES (?, ?, ?)')
-      .run(id,publication.markup,publication.poll ? JSON.stringify(publication.poll) : null);
+    if (publication) await db.prepare('INSERT INTO notice_content(notice_id, markup, poll, kind) VALUES (?, ?, ?, ?)')
+      .run(id,publication.markup ?? null,publication.poll ? JSON.stringify(publication.poll) : null,publication.kind ?? 'message');
     if (publication?.recipients) {
       const insert = db.prepare('INSERT INTO inbox(notice_id, member_id) VALUES (?, ?)');
       for (const member of publication.recipients) await insert.run(id,member.id);

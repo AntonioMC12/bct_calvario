@@ -6,6 +6,10 @@ import { audit } from './events.mjs';
 import { choice, requireThat, text } from './http.mjs';
 import { transaction } from './store.mjs';
 
+export function pendingAccessRequests(db) {
+  return db.prepare("SELECT count(*) AS pending FROM members WHERE status = 'pending' AND role = 'musician'").get();
+}
+
 // RF05–RF08: revocación y borrado físico atómicos.
 export async function deleteMember(db, actor, id) {
   return transaction(db, async () => {

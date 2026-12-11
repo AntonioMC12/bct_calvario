@@ -56,6 +56,7 @@ const postgresSql = await Promise.all([
   readFile('server/postgres/013-notice-polls.sql','utf8'),
   readFile('server/postgres/014-score-audio.sql','utf8'),
   readFile('server/postgres/015-personal-profile.sql','utf8'),
+  readFile('server/postgres/016-access-request-notices.sql','utf8'),
 ]);
 const migration = sql => 'BEGIN;\nSELECT pg_advisory_xact_lock(741697124518);\n' + sql + '\nCOMMIT;\n';
 

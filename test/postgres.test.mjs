@@ -106,7 +106,7 @@ test('importa SQLite con PDF, identidad e historial y deja fuera los accesos tem
     source.prepare("INSERT INTO notices VALUES ('notice','Aviso','Texto',?,'event','admin')").run(now);
     source.prepare("INSERT INTO inbox VALUES ('notice','admin',NULL)").run();
     const poll = { question:'¿Cuándo?', multiple:false, options:['Lunes','Martes'] };
-    source.prepare("INSERT INTO notice_content VALUES ('notice','**Texto**',?)").run(JSON.stringify(poll));
+    source.prepare("INSERT INTO notice_content(notice_id, markup, poll) VALUES ('notice','**Texto**',?)").run(JSON.stringify(poll));
     source.prepare("INSERT INTO notice_votes VALUES ('notice','admin','[1]')").run();
 
     source.prepare("UPDATE files SET digest = 'incorrecto' WHERE id = 'file'").run();

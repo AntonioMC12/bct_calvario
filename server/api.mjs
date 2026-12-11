@@ -6,7 +6,7 @@ import { attendanceRoles, canManage, canManageEvents, canManageMaterial, eventRo
   materialRoles, repertoireRoles } from '../src/roles.js';
 import { catalog, saveWork, servePdf, approveScore, approveScores, discardScore, exportScores, uploadPdf } from './music.mjs';
 import { listWorks, recordingBodyLimit, saveRecording, serveRecording } from './recordings.mjs';
-import { deleteMember, grantDirector, setMemberRole, deactivateMember, reviewMember, saveMember } from './members.mjs';
+import { deleteMember, grantDirector, setMemberRole, deactivateMember, pendingAccessRequests, reviewMember, saveMember } from './members.mjs';
 import { changeMaterial, materialDirectory, saveMaterial, personalMaterial, requestMaterial, resolveMaterialRequest } from './material.mjs';
 import { validateMusicalSelection, catalogValues, removeCatalogValue, saveCatalogValue } from './catalog-values.mjs';
 import { formation, saveFormation, saveTemplate } from './formations.mjs';
@@ -14,7 +14,7 @@ import { transaction } from './store.mjs';
 import { createAccountMail } from './account-mail.mjs';
 import { authenticateWithGoogle } from './google.mjs';
 import { subscribe, unsubscribe } from './push.mjs';
-import { noticeAudience, pollDetail, publishNotice, voteInPoll } from './notices.mjs';
+import { noticeAudience, notifyAccessRequest, pollDetail, publishNotice, voteInPoll } from './notices.mjs';
 import { changeScoreAudio, serveScoreAudio } from './score-audio.mjs';
 import { personalProfile, profileBodyLimit, savePersonalProfile } from './profile.mjs';
 
@@ -51,7 +51,8 @@ function password(value, min) {
 
 async function dashboard(db, member) {
   await sendDueReminders(db);
-  const [notices,events,works,options,profile] = await Promise.all([
+  const director = canManage(member.role);
+  const [notices,events,works,options,profile,requests] = await Promise.all([
     db.prepare(`
       WITH visible AS (
         SELECT notice_id AS id, read_at, 0 AS sent_only FROM inbox WHERE member_id = ?
@@ -59,17 +60,20 @@ async function dashboard(db, member) {
         SELECT n.id, CAST(NULL AS TEXT), 1 FROM notices n JOIN notice_content c ON c.notice_id = n.id
           WHERE n.author_id = ? AND NOT EXISTS (SELECT 1 FROM inbox i WHERE i.notice_id = n.id AND i.member_id = ?)
       )
-      SELECT n.id, n.title, n.message, n.created_at, n.event_id, v.read_at, v.sent_only, c.markup,
+      SELECT n.id, n.title, n.message, n.created_at, n.event_id, v.read_at, v.sent_only, c.markup, c.kind,
         CASE WHEN c.poll IS NULL THEN 0 ELSE 1 END AS has_poll
       FROM visible v JOIN notices n ON n.id = v.id LEFT JOIN notice_content c ON c.notice_id = n.id
+      WHERE COALESCE(c.kind, 'message') <> 'access_request' OR ? = 'director'
       ORDER BY n.created_at DESC, n.id DESC
-    `).all(member.id, canManage(member.role) ? member.id : null, member.id),
+    `).all(member.id, director ? member.id : null, member.id, member.role),
     eventList(db, member),
     catalog(db, member),
     catalogValues(db),
     db.prepare('SELECT profile_photo, profile_nickname FROM members WHERE id = ?').get(member.id),
+    director ? pendingAccessRequests(db) : null,
   ]);
-  return { member:{ ...member, ...profile }, events, notices, works, catalogValues:options, updatedAt: now() };
+  return { member:{ ...member, ...profile }, events, notices, works, catalogValues:options,
+    ...(requests ? { pendingAccessRequests:requests.pending } : {}), updatedAt: now() };
 }
 
 export function createApi(db, { sendMail, accountClock, google, push, publicSite, background, allowManualRequests = false } = {}) {
@@ -155,11 +159,14 @@ export function createApi(db, { sendMail, accountClock, google, push, publicSite
         await validateMusicalSelection(db,instrument,voice);
         const hash = await hashPassword(secret);
         id = randomUUID();
-        const inserted = await db.prepare(`
-          INSERT INTO members(id, email, password, name, instrument, voice, created_at, requires_email_verification)
-          VALUES (?, ?, ?, ?, ?, ?, ?, ?) ON CONFLICT(email) DO NOTHING
-        `).run(id, address, hash, name, instrument, voice, now(),accountMail ? 1 : 0);
-        requireThat(inserted.changes, 409, 'Ya existe una cuenta con este correo. Prueba a iniciar sesión.');
+        await transaction(db, async () => {
+          const inserted = await db.prepare(`
+            INSERT INTO members(id, email, password, name, instrument, voice, created_at, requires_email_verification)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?) ON CONFLICT(email) DO NOTHING
+          `).run(id, address, hash, name, instrument, voice, now(),accountMail ? 1 : 0);
+          requireThat(inserted.changes, 409, 'Ya existe una cuenta con este correo. Prueba a iniciar sesión.');
+          await notifyAccessRequest(db);
+        });
         if (accountMail) await accountMail.issue({ id, email: address }, 'verify', publicSite ?? expectedOrigin);
       } else {
         const match = await db.prepare('SELECT id, password FROM members WHERE email = ? AND password_enabled = 1').get(address);
@@ -195,6 +202,10 @@ export function createApi(db, { sendMail, accountClock, google, push, publicSite
     }
 
     if (method === 'GET' && pathname === '/api/dashboard') return json(response, 200, await dashboard(db, member));
+    if (method === 'GET' && pathname === '/api/management/request-count') {
+      requireThat(canManage(member.role),403,'Tu perfil no puede consultar las solicitudes.');
+      return json(response,200,await pendingAccessRequests(db));
+    }
     if (pathname === '/api/profile') {
       if (method === 'GET') return json(response,200,await personalProfile(db,member.id));
       if (method === 'PUT') return json(response,200,await savePersonalProfile(db,member.id,await inputFor(null,profileBodyLimit)));
@@ -376,8 +387,12 @@ export function createApi(db, { sendMail, accountClock, google, push, publicSite
     route = pathname.match(/^\/api\/notices\/([\w-]+)\/read$/);
     if (route && method === 'PUT') {
       await inputFor();
-      const result = await db.prepare('UPDATE inbox SET read_at = coalesce(read_at, ?) WHERE notice_id = ? AND member_id = ?')
-        .run(now(), route[1], member.id);
+      const result = await db.prepare(`
+        UPDATE inbox SET read_at = coalesce(read_at, ?) WHERE notice_id = ? AND member_id = ?
+          AND (? = 'director' OR NOT EXISTS (
+            SELECT 1 FROM notice_content c WHERE c.notice_id = inbox.notice_id AND c.kind = 'access_request'
+          ))
+      `).run(now(), route[1], member.id, member.role);
       requireThat(result.changes, 404, 'Aviso no encontrado.');
       return json(response, 200, {});
     }

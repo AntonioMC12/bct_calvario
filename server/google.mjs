@@ -6,6 +6,7 @@ import { transaction } from './store.mjs';
 import { audit } from './events.mjs';
 import { choice, requireThat, text } from './http.mjs';
 import { checkPassword, getMember, startSession, tokenHash } from './security.mjs';
+import { notifyAccessRequest } from './notices.mjs';
 
 export function configureGoogle(env = process.env) {
   const { CALVARIO_FIREBASE_PROJECT_ID:projectId, CALVARIO_FIREBASE_API_KEY:apiKey, CALVARIO_FIREBASE_APP_ID:appId } = env;
@@ -118,6 +119,7 @@ export async function authenticateWithGoogle(db, provider, request, input) {
       VALUES (?, ?, '', ?, ?, ?, ?, ?, 0)
     `).run(id,identity.email,name,instrument,voice,timestamp,timestamp);
     await recordIdentity(db,identity,id);
+    await notifyAccessRequest(db);
     return { token:await startSession(db,id,request.hosted) };
   });
 }

@@ -1,10 +1,24 @@
 # Seguimiento del desarrollo
 
+## 2026-12-11 · Avisos de nuevas solicitudes de acceso
+
+- RF01–RF08 y RF33–RF36. Las altas por correo o Google crean un aviso privado para las cuentas activas de Dirección General en la misma transacción de la solicitud. El push reutiliza la cola existente y llega a los dispositivos suscritos. La notificación abre el aviso y desde él se puede ir a Solicitudes. El aviso y el push muestran textos genéricos.
+- Perfil y Gestión resaltan Solicitudes mientras haya pendientes. El contador incluye las solicitudes cuyo correo aún debe confirmarse y se actualiza al volver a la pantalla y periódicamente mientras está visible. La lectura del aviso y la resolución de la solicitud son independientes.
+- SQLite v18, esquema Calvario de PostgreSQL v16 y caché PWA v65. Pasaron `npm run check`, 47 pruebas generales y 39 con PostgreSQL. Chromium y WebKit verificaron el indicador, el aviso y la aprobación con datos ficticios. El envío del push y su apertura se verificaron con un proveedor simulado. Queda pendiente migrar y publicar en el piloto.
+
+## 2026-12-11 · Pantalla de entrada sin desplazamiento
+
+- RF01–RF04 y RF41. Se aumenta la separación de los campos en Iniciar sesión y Solicitar acceso. El encabezado y la disposición de controles se adaptan a pantallas bajas y al modo horizontal para que los formularios de entrada ocupen una sola pantalla. En horizontal y a poca altura, los errores aparecen en la zona de la imagen para mantener accesibles los botones. Caché PWA v64.
+- Chromium y WebKit verificaron el inicio de sesión, el envío de solicitudes, la entrada al alta con Google y los errores sin desplazamiento, incluidos formatos de 320 × 480 y 568 × 320 px. En Chromium se comprobaron también los márgenes de seguridad simulados.
+
 ## 2026-12-11 · Edición del perfil personal
 
 - RF05–RF08 y CP01. En Perfil → Ajustes y cuenta → Editar perfil, cada miembro puede guardar su nombre, apellidos, apodo, teléfono y dirección, y cargar, sustituir o quitar la foto. Los nombres existentes se mantienen completos hasta que el miembro los separe. La dirección y el teléfono se consultan desde la cuenta del titular y quedan fuera de la caché sin conexión.
 - La foto usa el avatar del perfil y de la navegación. El navegador recorta la imagen a un formato cuadrado y guarda una miniatura JPEG de hasta 256 px. La API solo permite editar el perfil de la cuenta activa y valida el tamaño y formato de la miniatura. SQLite v17, esquema Calvario de PostgreSQL v15 y caché PWA v63.
-- Pasaron `npm run check`, 46 pruebas generales y 38 con PostgreSQL. Chromium y WebKit verificaron el formulario a 320, 390 y 1200 px, la persistencia, la cancelación y la retirada de la foto. La publicación del piloto requiere aplicar la migración `upgrade-from-v14.sql` y desplegar la API y la PWA.
+- Pasaron `npm run check`, 46 pruebas generales y 38 con PostgreSQL. Chromium y WebKit verificaron el formulario a 320, 390 y 1200 px, la persistencia, la cancelación y la retirada de la foto.
+- Se aplicó `upgrade-from-v14.sql` en Supabase tras guardar una copia privada del esquema y los datos. Se verificaron la versión 15, los seis campos del perfil y la conservación de las fichas.
+- Se desplegó `calvario-api` con los cambios de `4dc64ac`. El control de salud y la ruta de sesión devuelven HTTP 200, la comprobación CORS del perfil devuelve HTTP 204 y la consulta sin sesión devuelve HTTP 401.
+- Se publicó la PWA en GitHub Pages (`997bd21`). El despliegue terminó correctamente. Se verificaron en la web pública la caché v63, la ruta de edición de perfil, el recurso de carga de fotos y el estado de la API.
 
 ## 2026-12-11 · Ajustes de cuenta en Perfil
 

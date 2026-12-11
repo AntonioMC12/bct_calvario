@@ -34,7 +34,7 @@ npx supabase login
 npx supabase db query --remote=vsmmpccqaywetuiyhevm --read-only "SELECT to_regnamespace('calvario') AS schema, to_regclass('calvario.schema_version') AS version_table;"
 ```
 
-Si el esquema está libre, inicialízalo con `dist/piloto/edge/schema.sql`. Si ya existe, consulta `calvario.schema_version`. Para actualizar a la versión 15, haz una copia y usa el archivo `upgrade-from-vN.sql` de `dist/piloto/edge`, donde N es la versión instalada (de 1 a 14). Si ya está en la versión 15, pasa al despliegue de la función.
+Si el esquema está libre, inicialízalo con `dist/piloto/edge/schema.sql`. Si ya existe, consulta `calvario.schema_version`. Para actualizar a la versión 16, haz una copia y usa el archivo `upgrade-from-vN.sql` de `dist/piloto/edge`, donde N es la versión instalada (de 1 a 15). Si ya está en la versión 16, pasa al despliegue de la función.
 
 ```powershell
 npx supabase db query --remote=vsmmpccqaywetuiyhevm --file dist/piloto/edge/schema.sql --yes
@@ -69,6 +69,8 @@ En **Gestión → Material**, Dirección puede registrar cada pieza con su códi
 ## Perfil personal
 
 En **Perfil → Ajustes y cuenta → Editar perfil**, cada miembro puede cambiar su nombre, apellidos, apodo, teléfono y dirección, y cargar, sustituir o quitar su foto. La dirección, el teléfono y el apodo se consultan desde la cuenta del titular. El nombre completo se usa en los listados de la banda.
+
+Las nuevas solicitudes de alta generan un aviso privado para Dirección General. Los directores con notificaciones activadas reciben también un push. **Perfil → Herramientas de gestión → Solicitudes** muestra en rojo el número de solicitudes pendientes.
 
 ## Convocatorias
 

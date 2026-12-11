@@ -41,6 +41,7 @@ test('Pages solo publica recursos estáticos y la API Edge conserva la autorizac
     assert.match(await readFile(join(target,'pages','src','visor-itinerario','escena.js'),'utf8'),/\.\.\/\.\.\/public\/maplibre\/maplibre-gl-worker\.mjs/);
     assert.match(await readFile(join(target,'edge','upgrade-from-v11.sql'),'utf8'),/CREATE TABLE calvario\.event_itineraries/);
     assert.match(await readFile(join(target,'edge','upgrade-from-v14.sql'),'utf8'),/ADD COLUMN profile_photo/);
+    assert.match(await readFile(join(target,'edge','upgrade-from-v15.sql'),'utf8'),/ADD COLUMN kind/);
     const { createEdgeHandler } = await import(pathToFileURL(join(target,'edge','supabase','functions','calvario-api','handler.mjs')));
     const mailbox = [];
     const handler = createEdgeHandler(db,{ site,sendMail: async message => mailbox.push(message),background:action => action() });
@@ -107,6 +108,7 @@ test('Pages solo publica recursos estáticos y la API Edge conserva la autorizac
     assert.equal(availability.mailEnabled,false);
     assert.equal(availability.accessRequestsEnabled,true);
     const input={ email:'nuevo@example.invalid',password,name:'Nuevo músico',instrument:'Corneta',voice:'' };
+    await db.prepare("UPDATE members SET role = 'director' WHERE id = 'test'").run();
     assert.equal((await manual('/request-access','POST',{ ...input,password:'corta' })).status,422);
     const signup = await manual('/request-access','POST',input);
     assert.equal(signup.status,201);
@@ -118,9 +120,12 @@ test('Pages solo publica recursos estáticos y la API Edge conserva la autorizac
     assert.equal((await manual('/profile','GET',null,pendingToken)).status,403);
     assert.equal((await manual('/request-access','POST',input)).status,409);
     assert.equal((await manual('/requests/' + pending.id,'PUT',{ status:'active' },pendingToken)).status,403);
-    await db.prepare("UPDATE members SET role = 'director' WHERE id = 'test'").run();
     const managerToken=(await (await manual('/login','POST',{ email:'test@example.invalid',password })).json()).sessionToken;
+    const managerData = await (await manual('/dashboard','GET',null,managerToken)).json();
+    assert.equal(managerData.pendingAccessRequests,1);
+    assert.equal(managerData.notices.filter(notice => notice.kind === 'access_request').length,1);
     assert.equal((await manual('/requests/' + pending.id,'PUT',{ status:'active' },managerToken)).status,200);
+    assert.deepEqual(await (await manual('/management/request-count','GET',null,managerToken)).json(),{ pending:0 });
     assert.equal((await manual('/dashboard','GET',null,pendingToken)).status,200);
     assert.equal((await db.prepare('SELECT email_verified_at FROM members WHERE id = ?').get(pending.id)).email_verified_at,null);
     const disabled = createEdgeHandler(db,{ site });

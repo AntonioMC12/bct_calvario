@@ -8,6 +8,16 @@ export function noticeAudience(db) {
   return db.prepare("SELECT id, name, instrument, voice FROM members WHERE status = 'active' AND email IS NOT NULL ORDER BY name, id").all();
 }
 
+export async function notifyAccessRequest(db) {
+  const recipients = await db.prepare(
+    "SELECT id FROM members WHERE status = 'active' AND role = 'director' AND email IS NOT NULL"
+  ).all();
+  if (recipients.length) {
+    await notify(db,'Nueva solicitud de acceso','Se ha recibido una solicitud de incorporación a la banda.',null,null,
+      { recipients, kind:'access_request' });
+  }
+}
+
 function validatePoll(input) {
   requireThat(typeof input?.multiple === 'boolean' && Array.isArray(input.options) &&
     input.options.length >= 2 && input.options.length <= 10,422,'Añade entre 2 y 10 opciones a la encuesta.');

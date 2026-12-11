@@ -95,15 +95,20 @@ export function createPushWorker(db, deliver, { now = Date.now } = {}) {
       });
       for (const job of jobs) {
         const current = await db.prepare(`
-          SELECT j.attempts FROM push_jobs j JOIN push_subscriptions p ON p.id = j.subscription_id
+          SELECT j.attempts, c.kind FROM push_jobs j JOIN push_subscriptions p ON p.id = j.subscription_id
           JOIN members m ON m.id = p.member_id JOIN sessions s ON s.token = p.session_token
+          LEFT JOIN notice_content c ON c.notice_id = j.notice_id
           WHERE j.notice_id = ? AND j.subscription_id = ? AND j.lease = ? AND m.status = 'active'
             AND s.expires > ?
+            AND (COALESCE(c.kind, 'message') <> 'access_request' OR m.role = 'director')
         `).get(job.notice_id,job.id,claim,now());
-        if (!current) continue;
+        if (!current) {
+          await remove.run(job.notice_id,job.id,claim);
+          continue;
+        }
         try {
           await deliver({ endpoint:job.endpoint, keys:{ p256dh:job.p256dh,auth:job.auth } },
-            { notice:job.notice_id, binding:job.id });
+            { notice:job.notice_id, binding:job.id, ...(current.kind === 'access_request' ? { kind:current.kind } : {}) });
           await remove.run(job.notice_id,job.id,claim);
         } catch (error) {
           const status = error?.statusCode;

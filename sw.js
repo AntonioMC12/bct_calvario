@@ -1,6 +1,6 @@
 const app = new URL(self.registration.scope);
 const cachePrefix = 'calvario-shell-' + app.pathname + ':';
-const SHELL = cachePrefix + 'v63';
+const SHELL = cachePrefix + 'v65';
 const pushCache = 'calvario-device-push' + (app.pathname === '/' ? '' : app.pathname);
 const pushBinding = new URL('_calvario-push-binding',app).href;
 const assets = ['/', '/manifest.webmanifest', '/public/escudo.png', '/public/escudo_calvario_vector.svg', '/public/icon-192.png', '/public/icon-512.png',
@@ -41,8 +41,10 @@ self.addEventListener('push', event => {
     if (!payload || !/^[0-9a-f-]{36}$/.test(payload.notice) || !/^[0-9a-f-]{36}$/.test(payload.binding)) return;
     const local = await (await caches.open(pushCache)).match(pushBinding);
     if (!local || await local.text() !== payload.binding) return;
-    await self.registration.showNotification('Calvario',{
-      body:'Tienes un aviso nuevo en la aplicación.', icon:new URL('public/icon-192.png',app).href,
+    const request = payload.kind === 'access_request';
+    await self.registration.showNotification(request ? 'Calvario · Nueva solicitud' : 'Calvario',{
+      body:request ? 'Hay una solicitud de acceso para revisar.' : 'Tienes un aviso nuevo en la aplicación.',
+      icon:new URL('public/icon-192.png',app).href,
       tag:'calvario-' + payload.notice, data:{ notice:payload.notice, binding:payload.binding },
     });
   })());
