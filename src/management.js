@@ -200,18 +200,27 @@ export async function management(content, ctx, mode, action) {
 
 function memberEditor(content, ctx, member = null) {
   const endpoint = '/management/members' + (member ? '/' + member.id : '');
-  content.innerHTML = back('Directorio',membersRoute) + header(member ? 'Editar miembro' : 'Añadir miembro',member?.name ?? '') +
-    '<form id="member-details" class="card stack">' +
+  content.innerHTML = '<div class="member-editor">' + back('Directorio',membersRoute) +
+    header(member ? 'Editar miembro' : 'Añadir miembro',member?.name ?? '') +
+    '<div class="member-editor-sections"><form id="member-details" class="card stack" aria-labelledby="member-details-title">' +
+    '<h2 id="member-details-title">' + icon('perfil') + 'Ficha del miembro</h2>' +
     (!member ? '<p class="muted">El miembro aparecerá al pasar lista. Puede añadirse sin correo ni cuenta.</p>' : '') +
-    field('name','Nombre y apellidos','required maxlength="120"',member?.name) + '<div class="field-grid">' +
-    musicalFields(ctx.state.data.catalogValues,member,true) + '</div>' + errorRegion +
-    '<div class="actions">' + button(member ? 'Guardar cambios' : 'Añadir miembro') + '</div></form>' +
-    (member && !canManage(member.role) ? '<form id="member-deactivate" class="card stack">' + errorRegion + '<div class="actions">' +
-      button('Dar de baja','secondary') + '</div></form>' : '') +
-    (member?.email && !canManage(member.role) ? '<form id="member-role" class="card stack"><h2>Rol y permisos</h2>' +
-      '<label for="member-role-value">Rol</label><select id="member-role-value" name="role">' + options(Object.fromEntries(memberRoles.map(value => [value,role[value]])),member.role) +
-      '</select><p class="muted" id="member-role-access" aria-live="polite"></p>' + errorRegion +
-      '<div class="actions">' + button('Guardar rol','secondary') + '</div></form>' : '');
+    field('name','Nombre y apellidos','required maxlength="120" autocomplete="off"',member?.name) +
+    '<div class="member-musical-fields">' + musicalFields(ctx.state.data.catalogValues,member,true) + '</div>' + errorRegion +
+    '<div class="actions">' + button(member ? 'Guardar ficha' : 'Añadir miembro') + '</div></form>' +
+    (member?.email && !canManage(member.role) ?
+      '<form id="member-role" class="card stack" aria-labelledby="member-role-title">' +
+      '<h2 id="member-role-title">' + icon('shield') + 'Rol y permisos</h2>' +
+      '<label>Rol<select name="role" aria-describedby="member-role-access">' +
+      options(Object.fromEntries(memberRoles.map(value => [value,role[value]])),member.role) +
+      '</select></label><p class="member-role-access muted" id="member-role-access" aria-live="polite" aria-atomic="true"></p>' + errorRegion +
+      '<div class="actions">' + button('Guardar rol','secondary') + '</div></form>' : '') +
+    (member && !canManage(member.role) ?
+      '<form id="member-deactivate" class="card stack" aria-labelledby="member-deactivate-title">' +
+      '<h2 id="member-deactivate-title">Baja del miembro</h2>' +
+      '<p class="muted">Dejará de aparecer en las listas nuevas. Su historial de asistencia se conservará.</p>' +
+      errorRegion + '<div class="actions">' + button('Dar de baja','secondary') + '</div></form>' : '') +
+    '</div></div>';
   bindMusicalFields(content.querySelector('#member-details'),ctx.state.data.catalogValues,member);
   bindForm(content.querySelector('#member-details'),async input => {
     await ctx.api(endpoint,member ? 'PUT' : 'POST',input);
