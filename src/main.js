@@ -1,4 +1,4 @@
-import { actionLink, back, bindForm, button, displayTime, empty, errorRegion, esc, eventCard, field, fullDate, header, icon,
+import { actionLink, back, bindForm, button, dayKey, displayTime, empty, errorRegion, esc, eventCard, fullDate, header, icon,
   initials, instrument, intention, matchesScore, options, pill, presence, role, row, sectionTitle, segment, timeRange } from './ui.js';
 import { cacheDashboard, clearLocalSignout, clearPrivate, getLocal, localSignoutPending, markLocalSignout, savePending, savedFiles } from './storage.js';
 import { calendar, eventPage } from './events.js';
@@ -9,7 +9,6 @@ import { management, managementTools, hasManagementTools, eventEditor, formation
 import { materialPage, myMaterialPage } from './material.js';
 import { catalogPage } from './part-options.js';
 import { access, mailRoutes } from './access.js';
-import { bindGoogle, googleButton } from './google.js';
 import { clearPush, offerPush, pushSettings } from './push.js';
 import { installedApp, mobileDevice, updateInstallGuide } from './install.js';
 import { backend, captureSession, clearSession, hosted, openPrivateLink, suspendSession } from './connection.js';
@@ -264,8 +263,9 @@ function home(data) {
   const memberPart = instrument(data.member);
   const personal = data.works.flatMap(work => work.scores.filter(file => matchesScore(file, data.member))
     .map(file => ({ work, file }))).slice(0,3);
-  return '<div class="home-view"><div class="home-intro"><p class="brand home-wordmark">Calvario</p>' +
-    header('Tu banda, al día', '', '', fullDate(new Date())) + '</div>' +
+  const date = new Date();
+  return '<div class="home-view"><header class="home-intro"><h1 class="brand home-wordmark" tabindex="-1">Calvario</h1>' +
+    '<time datetime="' + dayKey(date) + '">' + fullDate(date) + '</time></header>' +
     '<div class="home-grid"><section>' + sectionTitle('Próximo evento', actionLink('Ver calendario','#/calendario'), 'calendario') +
     (next ? eventCard(next, state.pending[next.id], { featured:true, quick:next === rehearsal }) : empty('No hay próximas convocatorias.')) +
     (rehearsal && rehearsal !== next ? '<div class="home-rehearsal">' + sectionTitle('Próximo ensayo') +
@@ -402,23 +402,6 @@ function profile(content, mode) {
     return;
   }
   if (mode === 'descargas') return downloads(content, context);
-  if (mode === 'google') {
-    content.innerHTML = back('Perfil','#/perfil') + header('Acceso con Google') +
-      (member.google_linked ? empty('Tu cuenta de Calvario ya está vinculada con Google.') :
-        state.google && !state.offline && member.password_enabled
-        ? '<form class="card stack"><p>Confirma tu contraseña y selecciona en Google el mismo correo de tu cuenta.</p>' +
-          field('password','Contraseña de Calvario','type="password" required maxlength="128" autocomplete="current-password"') +
-          errorRegion + googleButton('Vincular cuenta de Google') + '</form>'
-        : empty('La vinculación necesita conexión y una cuenta de Calvario con contraseña.'));
-    const form = content.querySelector('form');
-    if (form) bindGoogle(form,state.google,async (idToken,input) => {
-      await api('/auth/google','POST',{ mode:'link',idToken,password:input.password });
-      await refresh();
-      profile(content,'google');
-      toast('Cuenta de Google vinculada.');
-    });
-    return;
-  }
   const verified = history.filter(event => !event.cancelled && ['present','absent'].includes(event.presence));
   const attended = verified.filter(event => event.presence === 'present').length;
   const rate = verified.length ? Math.round(attended * 100 / verified.length) : 0;
@@ -445,12 +428,10 @@ function profile(content, mode) {
     '<select id="theme-choice" aria-describedby="theme-help">' + options({ system:'Sistema',light:'Claro',dark:'Oscuro' },
       document.documentElement.dataset.themePreference ?? 'system') + '</select></div>' +
     (state.pushEnabled ? row('Notificaciones','Avisos en este dispositivo','#/perfil/notificaciones','avisos') : '') +
-    (state.google ? row('Acceso con Google',member.google_linked ? 'Cuenta vinculada' : 'Vincular cuenta','#/perfil/google','perfil') : '') +
-    '<div class="row actions account-actions">' + button('Actualizar datos','quiet','id="retry"') +
+    '<div class="row">' +
     '<button class="button quiet signout" id="signout">' + icon('exit') + 'Cerrar sesión</button></div></div></section>' +
     (hasManagementTools(state) ? '<section>' + sectionTitle('Herramientas de gestión','', 'gestion') + managementTools(member) + '</section>' : '') +
     '</div></div>';
-  content.querySelector('#retry').addEventListener('click', bootstrap);
   content.querySelector('#signout').addEventListener('click', () => logout().catch(error => toast(error.message)));
 }
 
@@ -540,7 +521,8 @@ async function render() {
     if (lastPage !== page) content.classList.add('view-enter');
     lastPage = page;
     const heading = content.querySelector('h1');
-    document.title = (heading ? heading.textContent + ' · ' : '') + 'Calvario';
+    const pageTitle = route === 'inicio' ? 'Inicio' : heading?.textContent;
+    document.title = pageTitle ? pageTitle + ' · Calvario' : 'Calvario';
     heading?.focus({ preventScroll: true });
     if (route === 'inicio') updateInstallGuide(true);
   }

@@ -147,11 +147,14 @@ svg { display: block; }
 .main-area > main { max-width: 720px; margin-inline: auto; padding: 1rem 1rem calc(6rem + var(--safe-bottom)); }
 .home-grid, .home-sections, .event-layout, .formation-layout, .calendar-layout { display: grid; gap: 1.35rem; min-width: 0; align-items: start; }
 .home-grid > *, .home-sections > *, .schedule { min-width: 0; }
-.home-intro { margin-bottom: 1.4rem; }
+.home-intro {
+  display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between;
+  gap: .3rem .85rem; padding-bottom: .65rem; margin-bottom: .75rem; border-bottom: 1px solid var(--line);
+}
+.home-intro time { color: var(--stone); font-size: .85rem; font-weight: 600; overflow-wrap: anywhere; }
 .home-notifications { margin-bottom: 1.35rem; }
-.home-wordmark { font-size: clamp(1.42rem, 1.23rem + .95vw, 1.9rem); margin-bottom: .58rem; }
-.home-intro .page-head, .calendar-view .page-head { margin-bottom: 1rem; }
-.home-view .page-head .eyebrow { text-transform: none; font-size: .86rem; letter-spacing: 0; }
+.home-wordmark { font-size: clamp(1.42rem, 1.23rem + .95vw, 1.9rem); }
+.calendar-view .page-head { margin-bottom: 1rem; }
 .home-section-note { margin: -.45rem 0 .65rem; }
 .home-notices .section-head h2 { flex-wrap: wrap; }
 .home-notice .tile { border-radius: 50%; background: var(--gold-soft); color: var(--gold); }
@@ -316,7 +319,7 @@ a.row:hover { background: var(--paper); }
   color: var(--ink); font-size: .67rem; font-weight: 730; }
 .attendance-ring svg { position: absolute; inset: 0; fill: none; stroke: var(--ivory); stroke-width: 3.1px; }
 .attendance-ring svg circle:last-child { stroke: var(--red); transform: rotate(-90deg); transform-origin: center; stroke-linecap: round; }
-.button.quiet.signout { color: var(--link); }
+.button.quiet.signout { color: var(--link); width: 100%; justify-content: center; }
 .signout .icon { width: 18px; height: 18px; }
 .profile-card + .row-list, .row-list + .actions, .row-list + .muted, #view > section + section { margin-top: 1rem; }
 .profile-layout { display: grid; align-items: start; gap: 1rem; }
@@ -997,6 +1000,3 @@ dialog .actions { justify-content: flex-end; }
   #view:has(.member-search) .page-head .muted { margin-top: .3rem; font-size: .8rem; }
   #view:has(.member-search) .page-head > .button { min-height: 44px; padding-inline: .65rem; font-size: .8rem; }
 }
-
-.account-actions { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: .6rem; }
-.account-actions > .button { min-width: 0; justify-content: center; padding-inline: .5rem; font-size: .82rem; min-height: 44px; }

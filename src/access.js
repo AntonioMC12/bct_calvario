@@ -159,6 +159,7 @@ export function access(shell, ctx, route, id) {
       history.replaceState(null,'','#/inicio');
       await ctx.bootstrap();
     } catch (error) {
+      if (error.code === 'link_required') throw new Error('Ya hay una cuenta con ese correo. Entra con tu contraseña de Calvario.');
       if (error.code !== 'profile_required') throw error;
       googleRegistration(shell.querySelector('.access-content'),ctx,idToken);
     }

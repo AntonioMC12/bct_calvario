@@ -133,7 +133,7 @@ Para preparar una instancia de piloto, usa `.env.example` como referencia. Confi
 3. Da al servidor credenciales de aplicación de Google para ese proyecto. En desarrollo, puedes apuntar `GOOGLE_APPLICATION_CREDENTIALS` a un archivo privado fuera del repositorio. El servidor verifica la firma, el proyecto y el estado de revocación de la identidad antes de abrir una sesión de Calvario.
 4. Arranca con `node --env-file=.env scripts/serve.mjs`. Para probar con los datos ficticios, usa `node --env-file=.env scripts/demo.mjs`.
 
-Quien ya tenga cuenta inicia sesión con su contraseña y vincula el mismo correo desde **Perfil → Acceso con Google**. Quien use Google por primera vez completa nombre e instrumento y solicita acceso. Dirección aprueba las altas y puede vincularlas a fichas existentes. La recuperación por correo de Calvario se aplica a las cuentas con contraseña.
+Las cuentas que ya tienen acceso con Google pueden seguir entrando con **Continuar con Google**. Las cuentas con correo y contraseña que no se vincularon siguen entrando con su contraseña. Quien solicite acceso con Google completa nombre e instrumento. Dirección aprueba las altas y puede vincularlas a fichas existentes. La recuperación por correo de Calvario se aplica a las cuentas con contraseña.
 
 El acceso habitual con Google aprovecha la sesión del navegador sin forzar el selector. **Usar otra cuenta de Google** permite elegir una distinta. Desde Perfil, **Cerrar sesión / cambiar de cuenta** elimina la sesión de Calvario.
 

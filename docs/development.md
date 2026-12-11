@@ -1,5 +1,15 @@
 # Seguimiento del desarrollo
 
+## 2026-12-11 · Ajustes de cuenta en Perfil
+
+- RF05–RF08 y CP01. Se retiran Actualizar datos y Acceso con Google de Perfil. Cerrar sesión pasa a ocupar todo el ancho de su fila. La sincronización automática y la entrada con Google para las cuentas vinculadas siguen disponibles. Caché PWA v62.
+- Pasaron `npm run check` y las 45 pruebas generales. Chromium verificó Perfil a 320, 390 y 1200 px, el enlace anterior, el cierre de sesión y el acceso con Google simulado.
+
+## 2026-12-11 · Cabecera de Inicio
+
+- RF09–RF15. El nombre Calvario y la fecha comparten fila cuando hay espacio y pasan a dos líneas con fechas largas. Se retira el lema de Inicio. La tarjeta del próximo evento aparece 70 px más arriba a 390 px. Caché PWA v61.
+- Pasaron `npm run check` y las 45 pruebas generales. Chromium verificó el diseño a 320, 390 y 1200 px, una fecha larga en modo oscuro y los accesos a Calendario y a la convocatoria.
+
 ## 2026-12-11 · Cabecera de la ficha del evento
 
 - RF09–RF15. El tipo y la acción Editar comparten una fila. El título dispone de todo el ancho de la tarjeta y la descripción queda justo debajo del encabezado cuando se muestra. Caché PWA v60.
