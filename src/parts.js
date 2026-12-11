@@ -26,6 +26,7 @@ function normalizeVoice(value, instrument) {
 export function samePart(file, member) {
   const instrument = normalizePartLabel(member.instrument);
   if (!instrument || normalizePartLabel(file.instrument) !== instrument) return false;
+  if (!normalizePartLabel(file.voice)) return true;
   const voice = normalizeVoice(file.voice,instrument);
   const secondary = normalizeVoice(member.secondary_voice,instrument);
   return voice === normalizeVoice(member.voice,instrument) || (Boolean(secondary) && voice === secondary);

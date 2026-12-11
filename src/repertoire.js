@@ -191,7 +191,8 @@ function scoreActions(file, state) {
 
 function scoreRow(file, { state }) {
   return '<div class="score-row"><span class="tile">' + icon('file') + '</span><div class="row-copy"><strong>' +
-    instrument(file) + '</strong><div class="score-meta"><span class="muted">' + scoreSize(file) + '</span>' +
+    instrument(file) + '</strong><div class="score-meta">' + (!file.voice?.trim() ? pill('Todas las voces') : '') +
+    '<span class="muted">' + scoreSize(file) + '</span>' +
     scoreStatus(file,state) + '</div></div><div class="score-actions">' + scoreActions(file,state) + '</div></div>';
 }
 
