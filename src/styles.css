@@ -183,13 +183,13 @@ svg { display: block; }
 .event-action .icon { width: 18px; height: 18px; }
 .event-card .event-action.quiet, .event-attendance .button.primary { justify-content: space-between; }
 .event-card .button.quiet { color: var(--link); }
-.event-overview .page-head { margin: 0; align-items: flex-start; }
+.event-view > .back { margin-bottom: .35rem; }
 .event-overview { background: linear-gradient(138deg,var(--surface) 73%,var(--inset)); }
-.event-overview .page-head h1 { font: 750 clamp(1.55rem, 1.3rem + 1.2vw, 2.4rem)/1.2 var(--display); }
-.event-management { display: flex; align-items: stretch; gap: .55rem; }
-.event-management .button { min-height: 48px; padding-inline: .75rem; text-align: center; }
-.event-management .primary, .event-roll-status { flex: 1; min-width: 0; }
-.event-management .icon { width: 18px; height: 18px; flex: none; }
+.event-heading { display: grid; gap: .45rem; }
+.event-heading h1 { font: 750 clamp(1.55rem, 1.3rem + 1.2vw, 2.4rem)/1.15 var(--display); }
+.event-heading .event-edit { color: var(--link); font-size: .85rem; padding: .4rem .65rem; }
+.event-roll-action { min-height: 48px; text-align: center; }
+.event-heading .icon, .event-roll-status .icon, .event-roll-action .icon { width: 18px; height: 18px; }
 .event-roll-status {
   display: flex; align-items: center; gap: .55rem; padding: .4rem .65rem;
   border-radius: 11px; background: var(--inset); font-size: .875rem;
@@ -200,7 +200,6 @@ svg { display: block; }
 .event-map { min-width: 0; overflow: hidden; border: 1px solid var(--line); border-radius: 12px; background: var(--inset); }
 .event-map iframe { display: block; width: 100%; height: clamp(200px, 45vw, 315px); border: 0; }
 .event-map:focus-within { outline: 2px solid var(--ring); outline-offset: 3px; }
-.event-overview .page-head .eyebrow { display: inline-block; padding: .25rem .6rem; border-radius: 2rem; background: var(--soft-red); color: var(--link); }
 .event-overview .button.quiet, .event-documents .button.quiet { justify-content: center; }
 .event-attendance .event-description { display: flex; align-items: flex-start; gap: .55rem; }
 .event-attendance .event-action > span { display: flex; align-items: center; gap: .5rem; }

@@ -1,5 +1,10 @@
 # Seguimiento del desarrollo
 
+## 2026-12-11 · Cabecera de la ficha del evento
+
+- RF09–RF15. El tipo y la acción Editar comparten una fila. El título dispone de todo el ancho de la tarjeta y la descripción queda justo debajo del encabezado cuando se muestra. Caché PWA v60.
+- Pasaron `npm run check` y las 45 pruebas generales. En Chromium se comprobó la ficha a 320, 390 y 1200 px, el título largo, el tema oscuro, la edición, el acceso a la lista y la respuesta de asistencia como músico.
+
 ## 2026-12-10 · Audio de práctica desde partituras PDF
 
 - RF25–RF32. Dirección y repertorio pueden enviar una partitura publicada a la cola. El conversor externo ejecuta Audiveris y MuseScore y guarda un borrador por versión del PDF. El editor puede escuchar, descargar MusicXML, sustituir el audio, aprobar o retirar la pista. Los músicos acceden según las reglas de instrumento y voz del PDF y pueden ajustar la velocidad.

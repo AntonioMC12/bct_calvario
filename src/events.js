@@ -188,7 +188,7 @@ export async function eventPage(content, ctx, id, action) {
   const rollAction = !rollManager(state) || event.cancelled || !event.roll_call ? '' : open ?
     '<div class="event-roll-status">' + icon('clock') + '<div><strong>Pasar lista</strong>' +
     '<p>Se abre a las <time datetime="' + esc(event.starts) + '">' + displayHour(event.starts) + '</time></p></div></div>' :
-    '<a class="button primary" href="' + href + '/pasar-lista">' + icon('clipboard') + 'Pasar lista</a>';
+    '<a class="button primary event-roll-action" href="' + href + '/pasar-lista">' + icon('clipboard') + 'Pasar lista</a>';
   const attendancePanel = '<section class="card stack event-attendance"><div class="event-labels"><h2>' +
     icon('clipboard') + 'Mi asistencia</h2>' +
     attendanceBadge(event.intention) + '</div>' +
@@ -202,11 +202,12 @@ export async function eventPage(content, ctx, id, action) {
     (open && event.invited !== 0 ? '<a class="button primary event-action" href="' + href + '/responder"><span>' + icon('clipboard') +
       'Responder asistencia</span>' + icon('arrow') + '</a>' : '') + '</section>';
   content.innerHTML = '<div class="event-view">' + prev + '<div class="event-layout">' +
-    '<section class="card stack event-overview">' + header(event.title, '', '', event.type) +
-    (canEdit || rollAction ? '<div class="event-management" role="group" aria-label="Gestión del evento">' + rollAction +
-      (canEdit ? '<a class="button secondary" href="' + href + '/editar">' + icon('pencil') + 'Editar</a>' : '') + '</div>' : '') +
+    '<section class="card stack event-overview"><header class="event-heading">' +
+    '<div class="event-labels">' + pill(event.type,'accent event-kind') +
+    (canEdit ? '<a class="button quiet event-edit" href="' + href + '/editar">' + icon('pencil') + 'Editar</a>' : '') +
+    '</div><h1 tabindex="-1">' + esc(event.title) + '</h1></header>' + rollAction +
     (event.cancelled ? '<div class="callout"><strong>Evento cancelado</strong><p>La convocatoria se conserva en el historial.</p></div>' : '') +
-    (event.description ? '<p class="pre">' + esc(event.description) + '</p>' : '') +
+    (event.description ? '<p class="muted pre">' + esc(event.description) + '</p>' : '') +
     '<div class="event-facts"><div class="info-line"><span class="tile">' + icon('clock') + '</span><div><strong>' + fullDate(event.starts) +
     '</strong><p class="muted">' + timeRange(event) + ' · Hora de Madrid · Fin aproximado</p></div></div>' +
     (places ? '<div class="info-line"><span class="tile">' + icon('map') + '</span><div><strong>' +
