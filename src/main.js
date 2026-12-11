@@ -298,6 +298,13 @@ function bindHome(content) {
   }
   const form = content.querySelector('.quick-attendance');
   if (!form) return;
+  const change = content.querySelector('[data-change-intention]');
+  change?.addEventListener('click', () => {
+    form.hidden = false;
+    change.setAttribute('aria-expanded','true');
+    form.querySelector('button[aria-pressed="true"]')?.focus({ preventScroll:true });
+    change.hidden = true;
+  });
   const id = form.dataset.rehearsal;
   bindForm(form, async (_, current, trigger) => {
     const value = trigger?.value;
@@ -311,7 +318,7 @@ function bindHome(content) {
     await respond(event,value,reason);
     if (current.isConnected) {
       await render();
-      shell.querySelector('.quick-attendance button[aria-pressed="true"]')?.focus({ preventScroll:true });
+      shell.querySelector('[data-change-intention]')?.focus({ preventScroll:true });
     }
   });
 }
@@ -341,11 +348,15 @@ const requestIndicators = [
     fallback:'Inventario, préstamos y devoluciones' },
 ];
 
-function bindNotices(content, id) {
+function bindNotices(content, id, loading = false) {
   const data = state.data;
   if (id) {
     const notice = data.notices.find(item => item.id === id);
-    if (!notice) return void (content.innerHTML = back('Avisos','#/avisos') + empty('Aviso no encontrado.'));
+    if (!notice) {
+      content.innerHTML = back('Avisos','#/avisos') + (loading ?
+        '<p class="card muted" role="status">Cargando aviso…</p>' : empty('Aviso no encontrado.'));
+      return;
+    }
     content.innerHTML = back('Avisos','#/avisos') + '<article class="card stack notice-detail">' +
       header(notice.title, displayTime(notice.created_at), '', 'Aviso') +
       (notice.message ? '<p class="pre notice-message">' + (notice.markup ? renderNoticeText(notice.markup) : esc(notice.message)) + '</p>' : '') +
@@ -355,7 +366,8 @@ function bindNotices(content, id) {
       (notice.sent_only ? pill('Enviado') : notice.read_at ? pill('Lectura confirmada · ' + displayTime(notice.read_at),'good') :
         state.offline ? pill('Pendiente de lectura','waiting') : '<form class="stack" data-confirm-reading>' +
           errorRegion + '<button class="button primary">' + icon('check-ring') + 'Confirmar lectura</button>' +
-          '<p class="muted align-center">Abrir el aviso no confirma su lectura.</p></form>') + '</article>' +
+          '<p class="muted align-center">' + (notice.event_id ? 'También se confirma al abrir la convocatoria o responder.' :
+            'Abrir el aviso no confirma su lectura.') + '</p></form>') + '</article>' +
       (notice.has_poll ? '<section class="card stack notice-poll"><h2>Encuesta</h2><p class="muted" role="status">' +
         (state.offline ? 'Conéctate para consultar la encuesta y votar.' : 'Cargando encuesta…') + '</p></section>' : '') +
       (canManage(state.member.role) && !state.offline ? '<section class="card stack notice-receipts"><h2>Confirmaciones de lectura</h2>' +
@@ -449,7 +461,26 @@ function profile(content, mode) {
   content.querySelector('#signout').addEventListener('click', () => logout().catch(error => toast(error.message)));
 }
 
-const context = { state, api, refresh, render, toast, go, respond, confirmAction, setPending, networkFailure };
+async function confirmEventReading(id) {
+  const memberId = state.member.id;
+  try {
+    const { confirmed } = await api('/events/' + id + '/read','PUT',{});
+    if (state.member?.id !== memberId || !state.data || !confirmed.length) return;
+    const readings = new Map(confirmed.map(item => [item.id,item.read_at]));
+    for (const notice of state.data.notices) {
+      if (readings.has(notice.id)) notice.read_at = readings.get(notice.id);
+    }
+    if (state.cacheReady) {
+      try { cacheDashboard(state.data); } catch { state.cacheReady = false; }
+    }
+    updateNoticeCount();
+    if (inNotices()) render();
+  } catch (error) {
+    networkFailure(error);
+  }
+}
+
+const context = { state, api, refresh, render, toast, go, respond, confirmAction, setPending, networkFailure, confirmEventReading };
 
 function updateConnectionBanner() {
   const slot = shell.querySelector('#connection');
@@ -502,7 +533,7 @@ function refreshRequestCount() {
   }
 }
 
-async function render() {
+async function render({ loadingNotice = false } = {}) {
   stopRecording();
   const token = ++rendering;
   const [rawRoute, id, action] = location.hash.replace(/^#\/?/,'').split('/');
@@ -545,7 +576,7 @@ async function render() {
     else if (route === 'calendario' && action === 'formacion') await formationEditor(content, context, id);
     else if (route === 'calendario') await eventPage(content, context, id, action);
     else if (route === 'repertorio') repertoire(content, context, id, action);
-    else if (route === 'avisos') bindNotices(content, id);
+    else if (route === 'avisos') bindNotices(content, id, loadingNotice);
     else if (route === 'perfil' && id === 'material') await myMaterialPage(content,context);
     else if (route === 'perfil' && id === 'notificaciones') await pushSettings(content,context);
     else if (route === 'perfil' && id === 'editar') await editProfile(content,context,updated => {
@@ -582,8 +613,15 @@ async function render() {
 const inNotices = () => /^#\/?avisos(?:\/|$)/.test(location.hash);
 window.addEventListener('hashchange', () => {
   window.scrollTo(0,0);
-  if (inNotices() && state.member?.status === 'active' && navigator.onLine) bootstrap();
-  else render();
+  if (inNotices() && state.member?.status === 'active' && navigator.onLine) {
+    const id = location.hash.replace(/^#\/?/,'').split('/')[1];
+    if (!id || !state.data?.notices.some(notice => notice.id === id)) {
+      render({ loadingNotice:true });
+      bootstrap();
+      return;
+    }
+  }
+  render();
 });
 window.addEventListener('online', bootstrap);
 window.addEventListener('offline', () => {
@@ -611,4 +649,5 @@ if (hosted) shell.addEventListener('click',event => {
 });
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('./sw.js').catch(() => {});
 shell.innerHTML = '<main class="loading" role="status">Cargando Calvario…</main>';
+if (inNotices()) shell.innerHTML = '<main><p class="card muted" role="status">Cargando avisos…</p></main>';
 await bootstrap();

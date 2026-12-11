@@ -7,6 +7,12 @@ import { canManage, canManageEvents, canTakeAttendance } from '../src/roles.js';
 import { normalizeItinerary } from '../src/itinerary.js';
 
 export const types = ['Ensayo', 'Actuación', 'Reunión', 'Procesión', 'Certamen', 'Concierto'];
+export const eventNoticeTitles = Object.freeze({
+  event_created:'Nueva convocatoria',
+  event_reminder:'Recordatorio de evento',
+  event_rescheduled:'Cambio de horario',
+  event_cancelled:'Evento cancelado',
+});
 const now = () => new Date().toISOString();
 const invited = 'e.restricted = 0 OR em.member_id IS NOT NULL';
 
@@ -72,7 +78,7 @@ export async function sendDueReminders(db, timestamp = now()) {
     const mark = db.prepare('UPDATE events SET reminder_sent = 1 WHERE id = ? AND version = ? AND reminder_sent = 0 AND cancelled = 0');
     for (const event of pending) {
       if ((await mark.run(event.id,event.version)).changes) {
-        await notify(db, 'Recordatorio de evento', [event.title, event.meeting || event.location].filter(Boolean).join(' · '), event.id);
+        await notify(db, eventNoticeTitles.event_reminder, [event.title, event.meeting || event.location].filter(Boolean).join(' · '), event.id);
       }
     }
   });
@@ -218,7 +224,7 @@ export async function saveEvent(db, actor, input, id) {
       `).run(id, title, type, starts, ends, location, town, meeting, description, minutes,
         Number(input.roll_call ?? true), Number(input.audience != null), actor.id);
       if (input.audience != null) await saveAudience(db, id, input.audience);
-      await notify(db, 'Nueva convocatoria', title, id, actor.id);
+      await notify(db, eventNoticeTitles.event_created, title, id, actor.id);
       await audit(db, actor.id, 'event.create', id);
     } else {
       const event = await eventById(db, id, { lock:true });
@@ -235,7 +241,7 @@ export async function saveEvent(db, actor, input, id) {
         UPDATE events SET title = ?, type = ?, starts = ?, ends = ?, location = ?, town = ?, meeting = ?,
           description = ?, reminder_minutes = ?, reminder_sent = ?, roll_call = ?, version = version + 1 WHERE id = ?
       `).run(title, type, starts, ends, location, town, meeting, description, minutes, reminderSent, rollCall, id);
-      if (timeChanged) await notify(db, 'Cambio de horario', title + ' tiene un nuevo horario. Consulta la convocatoria.', id, actor.id);
+      if (timeChanged) await notify(db, eventNoticeTitles.event_rescheduled, title + ' tiene un nuevo horario. Consulta la convocatoria.', id, actor.id);
       await audit(db, actor.id, 'event.update', id);
     }
     if (input.repertoire !== undefined) await saveEventRepertoire(db,id,input.repertoire);
@@ -254,10 +260,19 @@ export async function cancelEvent(db, actor, id, version) {
     if (event.cancelled) return event;
     requireThat(event.version === version, 409, 'El evento cambió. Revisa la convocatoria antes de cancelarla.');
     await db.prepare('UPDATE events SET cancelled = 1, version = version + 1 WHERE id = ?').run(id);
-    await notify(db, 'Evento cancelado', event.title + ' ha sido cancelado.', id, actor.id);
+    await notify(db, eventNoticeTitles.event_cancelled, event.title + ' ha sido cancelado.', id, actor.id);
     await audit(db, actor.id, 'event.cancel', id);
     return await eventById(db, id);
   });
+}
+
+export async function confirmEventNotices(db, eventId, memberId) {
+  const confirmed = await db.prepare(`
+    UPDATE inbox SET read_at = ? WHERE member_id = ? AND read_at IS NULL
+      AND notice_id IN (SELECT id FROM notices WHERE event_id = ?)
+    RETURNING notice_id AS id, read_at
+  `).all(now(),memberId,eventId);
+  return { confirmed };
 }
 
 export async function saveIntention(db, actor, eventId, memberId, input) {
@@ -282,6 +297,7 @@ export async function saveIntention(db, actor, eventId, memberId, input) {
     if (!correction) requireThat(!event.cancelled && event.starts > now(), 409,
       'La convocatoria ya ha empezado o está cancelada.', 'closed');
     requireThat(version === input.version, 409, 'La respuesta se ha modificado desde que la abriste.', 'conflict');
+    if (!correction && value !== 'unset') await confirmEventNotices(db,eventId,memberId);
     if (current?.value === value && current.reason === reason) return { value, reason, version };
     await db.prepare(`
       INSERT INTO intentions VALUES (?, ?, ?, ?, ?, ?, ?, ?)

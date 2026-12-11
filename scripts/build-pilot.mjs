@@ -31,7 +31,7 @@ const src = ['access.js','connection.js','event-itinerary.js','events.js','googl
   'repertoire.js','recordings.js','pdf-viewer.js','profile.js','report.js','roles.js','storage.js','styles.css','theme.js','time.js','ui.js'];
 const assets = ['escudo.png','escudo_calvario_vector.svg','icon-192.png','icon-512.png','google-g.png','login-hero.jpg','inter.woff2','cinzel.woff2',
   'plus-jakarta-sans.woff2','inter-LICENSE.txt','cinzel-LICENSE.txt','plus-jakarta-sans-LICENSE.txt'];
-const domain = ['account-mail','api','catalog-values','events','formations','google','http','material','members','music','notices','push','recordings','score-audio',
+const domain = ['account-mail','api','catalog-values','events','formations','google','http','material','members','music','notices','push','recordings',
   'profile','schema-version','security','store'];
 const html = await readFile('index.html','utf8');
 const pnoaOrigin = 'https://tms-pnoa-ma.idee.es';

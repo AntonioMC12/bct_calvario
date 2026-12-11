@@ -18,6 +18,7 @@ const paths = {
   left: '<path d="m15 6-6 6 6 6"/>',
   pencil: '<path d="m4 16 12-12a2.8 2.8 0 0 1 4 4L8 20l-5 1zM14 6l4 4"/>',
   arrow: '<path d="M4 12h15m-6-6 6 6-6 6"/>',
+  share: '<circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><path d="m8.6 10.5 6.8-4m-6.8 7 6.8 4"/>',
   list: '<path d="M8 6h12M8 12h12M8 18h12M4 6h.01M4 12h.01M4 18h.01"/>',
   chart: '<path d="M4 4v16h16M9 16v-4m5 4V8m5 8V5"/>',
   upload: '<path d="M12 16V4m-4 4 4-4 4 4M4 16v4h16v-4"/>',
@@ -149,7 +150,10 @@ export function eventCard(event, pending, { featured = false, quick = false } = 
     '<p>' + icon('clock') + '<span>' + fullDate(event.starts) + ' · ' + timeRange(event) + '</span></p>' +
     (location ? '<p>' + icon('map') + '<span>' + esc(location) + '</span></p>' : '') + '</div>' +
     (pending ? '<p class="muted">' + (pending.error ? 'Cambio sin enviar' : 'Pendiente de envío') + '</p>' : '') +
-    (quick ? '<form class="quick-attendance" data-rehearsal="' + esc(event.id) + '" aria-label="Asistencia a ' + esc(event.title) + '">' +
+    (quick && selected !== 'unset' ? '<button type="button" class="button secondary" data-change-intention aria-expanded="false" aria-controls="quick-intention">' +
+      icon('pencil') + 'Cambiar intención</button>' : '') +
+    (quick ? '<form id="quick-intention" class="quick-attendance" data-rehearsal="' + esc(event.id) + '" aria-label="Asistencia a ' + esc(event.title) + '"' +
+      (selected !== 'unset' ? ' hidden' : '') + '>' +
       options.map(([value,glyph]) => '<button type="submit" class="button ' +
         (selected === value || selected === 'unset' && value === 'yes' ? 'primary' : 'quiet') +
         '" value="' + value + '" aria-pressed="' + (selected === value) + '">' + icon(glyph) + intention[value] + '</button>').join('') +

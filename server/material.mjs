@@ -1,7 +1,10 @@
 import { randomUUID } from 'node:crypto';
-import { audit } from './events.mjs';
+import { audit, notify } from './events.mjs';
 import { choice, integer, requireThat, text } from './http.mjs';
 import { transaction } from './store.mjs';
+import { canManageMaterial } from '../src/roles.js';
+
+export const materialRequestNoticeTitle = 'Nueva solicitud de material';
 
 export async function materialDirectory(db) {
   const [items, loans, members, requests] = await Promise.all([
@@ -127,6 +130,10 @@ export async function requestMaterial(db, actor, input) {
     await db.prepare('INSERT INTO material_requests(id,item_id,member_id,created_at) VALUES (?, ?, ?, ?)')
       .run(id,itemId,actor.id,new Date().toISOString());
     await audit(db,actor.id,'material.request',id);
+    const members = await db.prepare("SELECT id, role FROM members WHERE status = 'active' AND email IS NOT NULL").all();
+    const recipients = members.filter(member => canManageMaterial(member.role));
+    if (recipients.length) await notify(db,materialRequestNoticeTitle,
+      'Hay una petición pendiente de revisar. Abre Material en Herramientas de gestión.',null,null,{ recipients });
     return { id };
   });
 }

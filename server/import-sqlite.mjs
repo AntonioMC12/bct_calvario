@@ -4,7 +4,7 @@ import { digest } from './security.mjs';
 const newTables = ['material_items','material_loans','catalog_values'];
 const tables = ['catalog_values','members','events','intentions','presence','notices','inbox','formations','templates',
   'works','files','google_identities','audit','material_items','material_loans','material_requests','event_members','work_recordings','event_repertoire','event_itineraries',
-  'notice_content','notice_votes','score_audio'];
+  'notice_content','notice_votes'];
 const sessionTables = ['sessions','account_tokens','push_subscriptions','push_jobs'];
 
 function columns(statement) {
@@ -40,7 +40,6 @@ export async function importSqlite(destination,filename) {
         if (version < 13 && ['work_recordings','event_repertoire'].includes(table)) continue;
         if (table === 'event_itineraries' && version < 14) continue;
         if (version < 15 && ['notice_content','notice_votes'].includes(table)) continue;
-        if (table === 'score_audio' && version < 16) continue;
         if (table === 'material_requests' && version < 8) continue;
         if (version < 5 && newTables.includes(table)) continue;
         const select = source.prepare('SELECT * FROM ' + table);
@@ -58,9 +57,6 @@ export async function importSqlite(destination,filename) {
           if (table === 'work_recordings' && row.content !== null) {
             if (digest(row.content) !== row.digest) throw new Error('Un audio de origen no coincide con su huella.');
             row.content = Buffer.from(row.content);
-          }
-          if (table === 'score_audio') {
-            for (const column of ['content','musicxml']) if (row[column] !== null) row[column] = Buffer.from(row[column]);
           }
           await insert.run(...names.map(name => row[name]));
           counts[table]++;

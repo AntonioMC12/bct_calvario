@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { body, HttpError, json, requireThat, text } from './http.mjs';
 import { checkPassword, endSession, expiredCookie, getMember, hashPassword, sessionCookie, startSession, tokenHash } from './security.mjs';
-import { attendanceReport, calendarFile, cancelEvent, eventAudience, eventDetail, eventList, visibleEvent, saveEvent, saveIntention, savePresence, sendDueReminders } from './events.mjs';
+import { attendanceReport, calendarFile, cancelEvent, confirmEventNotices, eventAudience, eventDetail, eventList, visibleEvent, saveEvent, saveIntention, savePresence, sendDueReminders } from './events.mjs';
 import { attendanceRoles, canManage, canManageEvents, canManageMaterial, eventRoles, managementRoles,
   materialRoles, repertoireRoles } from '../src/roles.js';
 import { catalog, saveWork, servePdf, approveScore, approveScores, discardScore, exportScores, uploadPdf } from './music.mjs';
@@ -15,7 +15,6 @@ import { createAccountMail } from './account-mail.mjs';
 import { authenticateWithGoogle } from './google.mjs';
 import { subscribe, unsubscribe } from './push.mjs';
 import { noticeAudience, notifyAccessRequest, pollDetail, publishNotice, voteInPoll } from './notices.mjs';
-import { changeScoreAudio, serveScoreAudio } from './score-audio.mjs';
 import { personalProfile, profileBodyLimit, savePersonalProfile } from './profile.mjs';
 
 const pdfLimit = 7_100_000;
@@ -322,11 +321,16 @@ export function createApi(db, { sendMail, accountClock, google, push, publicSite
       return json(response, 201, await saveEvent(db, member, await inputFor(eventRoles, eventBodyLimit)));
     }
 
-    route = pathname.match(/^\/api\/events\/([\w-]+)(?:\/(calendar|cancel|intention|presence|attachments|formation|template)(?:\/([\w-]+))?)?$/);
+    route = pathname.match(/^\/api\/events\/([\w-]+)(?:\/(calendar|cancel|intention|presence|attachments|formation|template|read)(?:\/([\w-]+))?)?$/);
     if (route) {
       const [, id, action, related] = route;
       if (!action && method === 'GET') return json(response, 200, await eventDetail(db, member, id));
       if (!action && method === 'PUT') return json(response, 200, await saveEvent(db, member, await inputFor(eventRoles, eventBodyLimit), id));
+      if (action === 'read' && method === 'PUT' && !related) {
+        await inputFor();
+        await visibleEvent(db,member,id);
+        return json(response,200,await confirmEventNotices(db,id,member.id));
+      }
       if (action === 'calendar' && method === 'GET') {
         const data = calendarFile(await visibleEvent(db, member, id));
         return response.writeHead(200, {
@@ -419,15 +423,6 @@ export function createApi(db, { sendMail, accountClock, google, push, publicSite
     if (method === 'PUT' && pathname === '/api/scores/approve') {
       const { ids } = await inputFor(repertoireRoles,360000);
       return json(response,200,await approveScores(db,member,ids));
-    }
-    route = pathname.match(/^\/api\/files\/([\w-]+)\/audio(?:\/(generate|publish|withdraw|discard|replace|musicxml))?$/);
-    if (route) {
-      const [,id,action] = route;
-      if (method === 'GET' && (!action || action === 'musicxml')) return await serveScoreAudio(db,member,id,response,action === 'musicxml');
-      if (method === 'POST' && action && action !== 'musicxml') {
-        const input = await inputFor(repertoireRoles,action === 'replace' ? recordingBodyLimit : undefined);
-        return json(response,action === 'generate' ? 202 : 200,await changeScoreAudio(db,member,id,action,input));
-      }
     }
     route = pathname.match(/^\/api\/files\/([\w-]+)(?:\/(approve|replace))?$/);
     if (route) {

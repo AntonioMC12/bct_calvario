@@ -30,7 +30,7 @@ function youtubeLink(input) {
   return 'https://www.youtube.com/watch?v=' + video;
 }
 
-export function audioContent(input) {
+function audioContent(input) {
   const name = text(input.name,180,'Archivo de audio',true);
   requireThat(typeof input.content === 'string' && input.content.length <= maxAudioBase64,422,'Selecciona un audio de hasta 12 MB.');
   const content = Buffer.from(input.content,'base64');
@@ -72,7 +72,7 @@ export async function serveRecording(db, id, response) {
   sendAudio(response,audio);
 }
 
-export function sendAudio(response,audio) {
+function sendAudio(response,audio) {
   response.writeHead(200,{
     'Content-Type':audio.audio_mime,
     'Content-Length':audio.content.length,

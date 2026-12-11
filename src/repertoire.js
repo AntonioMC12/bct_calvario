@@ -2,7 +2,7 @@ import { actionLink, back, bindForm, button, empty, errorRegion, esc, field, hea
   options, pill, row, sectionTitle, segment } from './ui.js';
 import { downloadPdf, downloadScores, removePdf, savePdf } from './storage.js';
 import { showPdfViewer } from './pdf-viewer.js';
-import { audioPlayer, bindRecordings, encodeRecording, recordingControls, stopRecording } from './recordings.js';
+import { bindRecordings, encodeRecording, recordingControls } from './recordings.js';
 import { pdfContent } from './management.js';
 import { canManageRepertoire } from './roles.js';
 import { optionLists } from './part-options.js';
@@ -196,45 +196,17 @@ function scoreRow(file, { state }) {
     scoreStatus(file,state) + '</div></div><div class="score-actions">' + scoreActions(file,state) + '</div></div>';
 }
 
-function scoreAudioControls(file,state) {
-  if (!file.approved || file.archived) return '';
-  const path = '/files/' + encodeURIComponent(file.id) + '/audio';
-  const status = file.audio_status;
-  const player = label => audioPlayer(path,'Audio de ' + [file.instrument,file.voice].filter(Boolean).join(' · '),{ label, practice:true });
-  if (!canManageScores(state)) {
-    if (status !== 'published') return '';
-    return state.offline ? '<p class="muted">Conéctate para escuchar tu parte.</p>' : player('Escuchar mi parte');
-  }
-  const command = (action,label,tone = 'secondary') =>
-    button(label,tone,'type="button" data-score-audio="' + action + '"');
-  const correction = '<details class="score-audio-correction"><summary>Subir audio corregido</summary>' +
-    '<form class="stack" data-score-audio-replace><label>Archivo de audio<input name="audio" type="file" required ' +
-    'accept=".mp3,.m4a,.wav,audio/mpeg,audio/mp4,audio/wav"></label>' + errorRegion +
-    button('Guardar para revisión','secondary') + '</form></details>';
-  let controls;
-  if (status === 'published') controls = player('Escuchar mi parte') + command('withdraw','Retirar de publicación','quiet');
-  else if (status === 'review') controls = '<p class="muted">Comprueba la interpretación antes de publicarla.</p>' +
-    player('Escuchar borrador') + '<div class="actions">' + command('publish','Publicar audio','primary') +
-    command('discard','Descartar borrador','quiet') + '</div>' +
-    (file.audio_has_musicxml ? '<a href="/api' + path + '/musicxml" download="partitura.mxl">Descargar MusicXML para corregir</a>' : '') + correction;
-  else if (status === 'queued' || status === 'running') controls =
-    '<p class="muted" role="status">' + (status === 'queued' ? 'Conversión en cola.' : 'Convirtiendo el PDF…') + '</p>' +
-    command('refresh','Consultar estado');
-  else if (status === 'failed') controls = '<p class="muted">No se pudo generar el audio de este PDF.</p>' +
-    command('generate','Reintentar conversión') + correction;
-  else controls = command('generate','Generar audio');
-  return '<div class="score-audio stack"><strong>Audio de la partitura</strong>' + controls + '</div>';
-}
-
 function scoreDisclosure(file, state, open, replace) {
   return '<details class="score-disclosure" data-score="' + esc(file.id) + '"' + (open ? ' open' : '') +
     '><summary class="score-summary"><span class="tile">' + icon('file') + '</span>' +
     '<span class="score-summary-copy"><strong>' + (instrument(file) || esc(file.name)) +
-    '</strong><span class="muted">' + scoreSize(file) + '</span>' + scoreStatus(file,state) + '</span>' +
+    '</strong><span class="muted">' + scoreSize(file) + '</span>' +
+    (!file.voice?.trim() ? pill('Todas las voces') : '') + scoreStatus(file,state) + '</span>' +
     '<span class="score-chevron">' + icon('right') + '</span></summary>' +
     '<div class="score-disclosure-body"><p class="muted">' + esc(file.name) + '</p><div class="score-actions">' +
-    scoreActions(file,state) + (replace ? actionLink('Subir nueva versión','#/repertorio/reemplazo/' + file.id,'upload') : '') +
-    '</div>' + scoreAudioControls(file,state) + '</div></details>';
+    scoreActions(file,state) + (replace ? '<a class="button secondary score-upload-version" href="#/repertorio/reemplazo/' +
+      esc(file.id) + '">' + icon('upload') + 'Subir nueva versión</a>' : '') +
+    '</div></div></details>';
 }
 
 function validation(content,ctx) {
@@ -311,7 +283,6 @@ function workPage(content,ctx,id) {
         scoreDisclosure(file,state,expanded.has(file.id),false)).join('') + '</div></section>' : '');
   bindScores(content,ctx,[...current,...archived],() => workPage(content,ctx,id));
   bindRecordings(content,ctx);
-  bindScoreAudio(content,ctx,current,() => workPage(content,ctx,id));
   const recordingForm = content.querySelector('#work-recording');
   if (recordingForm) bindForm(recordingForm,async ({audio,youtube}) => {
     const removeAudio = Boolean(recordingForm.elements.removeAudio?.checked);
@@ -322,45 +293,6 @@ function workPage(content,ctx,id) {
     ctx.toast('Grabación actualizada');
     if (recordingForm.isConnected) ctx.render();
   });
-}
-
-function bindScoreAudio(content,ctx,files,draw) {
-  const messages = {
-    generate:'Conversión solicitada', publish:'Audio publicado', withdraw:'Audio retirado', discard:'Borrador descartado',
-    replace:'Audio corregido guardado para revisión',
-  };
-  for (const section of content.querySelectorAll('.score-audio')) {
-    const file = files.find(item => item.id === section.closest('[data-score]').dataset.score);
-    async function run(action, input = {}) {
-      if (action !== 'refresh') {
-        await ctx.api('/files/' + file.id + '/audio/' + action,'POST',{ revision:file.audio_revision, ...input },90000);
-        ctx.toast(messages[action]);
-      }
-      await ctx.refresh();
-      if (section.isConnected) {
-        stopRecording();
-        draw();
-        content.querySelector('[data-score="' + file.id + '"] summary')?.focus({ preventScroll:true });
-      }
-    }
-    for (const control of section.querySelectorAll('[data-score-audio]')) control.onclick = async () => {
-      control.disabled = true;
-      try {
-        const action = control.dataset.scoreAudio;
-        if (action === 'discard' && !await ctx.confirmAction('¿Descartar el borrador?',file.name,'Descartar audio')) return;
-        await run(action);
-      } catch (error) {
-        ctx.networkFailure(error);
-        ctx.toast(error.message);
-      } finally {
-        control.disabled = false;
-      }
-    };
-    const correction = section.querySelector('[data-score-audio-replace]');
-    if (correction) bindForm(correction,async ({ audio }) => {
-      await run('replace',{ name:audio.name,content:await encodeRecording(audio) });
-    });
-  }
 }
 
 function replacement(content,ctx,id) {

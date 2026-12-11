@@ -93,9 +93,6 @@ test('importa SQLite con PDF, identidad e historial y deja fuera los accesos tem
     source.prepare("INSERT INTO event_repertoire VALUES ('event','score',0)").run();
     source.prepare(`INSERT INTO files(id,work_id,name,instrument,voice,content,digest,approved)
       VALUES ('file','score','partitura.pdf','Corneta','',?,?,1)`).run(score,digest(score));
-    const musicxml = Buffer.from('MusicXML de prueba');
-    source.prepare(`INSERT INTO score_audio(file_id,status,revision,updated_at,audio_mime,content,musicxml)
-      VALUES ('file','published','revision',?,'audio/wav',?,?)`).run(now,audio,musicxml);
     source.prepare("INSERT INTO material_items(id,code,name,category,condition,notes) VALUES ('material','MAT-01','Tuba ficticia','Instrumentos','usable','')").run();
     source.prepare("INSERT INTO material_requests(id,item_id,member_id,created_at) VALUES ('request','material','musician',?)").run(now);
     source.prepare("INSERT INTO google_identities VALUES ('subject','firebase-uid','musician')").run();
@@ -123,9 +120,6 @@ test('importa SQLite con PDF, identidad e historial y deja fuera los accesos tem
     assert.equal(counts.work_recordings,1);
     assert.equal(counts.event_repertoire,1);
     assert.equal(counts.event_itineraries,1);
-    assert.equal(counts.score_audio,1);
-    const importedAudio = await db.prepare("SELECT content, musicxml FROM score_audio WHERE file_id = 'file'").get();
-    assert.deepEqual(importedAudio,{ content:audio, musicxml });
     assert.equal(counts.notice_content,1);
     assert.equal(counts.notice_votes,1);
     const imported = await db.prepare("SELECT markup, poll, choices FROM notice_content JOIN notice_votes USING (notice_id) WHERE notice_id = 'notice'").get();

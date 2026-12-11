@@ -6,6 +6,7 @@ import { testStore } from '../scripts/test-store.mjs';
 import { hashPassword } from '../server/security.mjs';
 import { notify } from '../server/events.mjs';
 import { configurePush, createPushWorker } from '../server/push.mjs';
+import { localMinute } from '../src/time.js';
 
 const { db,close } = await testStore();
 const password = 'Prueba-efimera-2';
@@ -183,6 +184,48 @@ test('Web Push protege las suscripciones, reintenta y conserva la lectura indepe
   const inbox = (await one('/dashboard')).data.notices.find(item => item.id === notice);
   assert.equal(inbox.message,'Texto privado');
   assert.equal(inbox.read_at,null);
+
+  const nonInvitee = { ...data, endpoint:data.endpoint + '-other' };
+  assert.equal((await two('/push','POST',nonInvitee)).status,200);
+  const memberId = (await one('/dashboard')).data.member.id;
+  const eventInput = {
+    title:'Ensayo privado de prueba', type:'Ensayo', starts:'2027-01-10T18:00', ends:'2027-01-10T19:00',
+    audience:{ members:[memberId], instruments:[] },
+  };
+  const created = await two('/events','POST',eventInput);
+  assert.equal(created.status,201);
+  const eventNotice = (await one('/dashboard')).data.notices.find(item => item.event_id === created.data.id);
+  assert.equal(eventNotice.title,'Nueva convocatoria');
+  await worker.drain();
+  assert.equal(sent.length,3);
+  assert.equal(sent[2].subscription.endpoint,data.endpoint);
+  assert.deepEqual(sent[2].payload,{ notice:eventNotice.id,binding:enrolled.data.id,kind:'event_created' });
+
+  const eventPath = '/events/' + created.data.id;
+  const rescheduled = await two(eventPath,'PUT',{
+    ...eventInput, version:created.data.version, starts:localMinute(Date.now() + 30 * 60000),
+    ends:localMinute(Date.now() + 90 * 60000), reminder_minutes:30,
+  });
+  assert.equal(rescheduled.status,200);
+  await worker.drain();
+  assert.deepEqual(sent.slice(3).map(entry => entry.payload.kind),['event_rescheduled']);
+  await one('/dashboard');
+  await worker.drain();
+  const reminder = sent[4].payload;
+  assert.equal(reminder.kind,'event_reminder');
+  assert.equal(reminder.reminder.title,eventInput.title);
+  assert.equal(reminder.reminder.rehearsal,true);
+  assert.ok(reminder.reminder.minutes >= 28 && reminder.reminder.minutes <= 30);
+
+  const material = await two('/material','POST',{ name:'Atril de prueba', code:'PUSH-01', category:'Accesorios', condition:'usable' });
+  assert.equal(material.status,201);
+  assert.equal((await one('/material-requests','POST',{ itemId:material.data.id })).status,201);
+  await worker.drain();
+  assert.deepEqual(sent.slice(5).map(entry => [entry.payload.kind,entry.subscription.endpoint]),[
+    ['material_request',nonInvitee.endpoint],
+  ]);
+  assert.ok((await two('/dashboard')).data.notices.some(item => item.id === sent[5].payload.notice));
+  await two('/push','DELETE',{ endpoint:nonInvitee.endpoint });
 
   reply = 410;
   await notify(db,'Siguiente','Se borra la suscripción caducada.');

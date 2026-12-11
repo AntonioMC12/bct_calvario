@@ -13,6 +13,18 @@ const manager = state => !state.offline && canManage(state.member.role);
 const rollManager = state => !state.offline && canTakeAttendance(state.member.role);
 const eventHref = id => '#/calendario/' + id;
 
+function whatsappEventLink(event, places) {
+  const url = new URL('./',document.baseURI);
+  url.hash = eventHref(encodeURIComponent(event.id));
+  const message = [
+    (event.cancelled ? 'Evento cancelado · ' : '') + event.title,
+    fullDate(event.starts) + ' · ' + timeRange(event) + ' (hora de Madrid)',
+    places,
+    event.meeting ? 'Punto de encuentro: ' + event.meeting : '',
+  ].filter(Boolean).join('\n');
+  return 'https://wa.me/?text=' + encodeURIComponent(message + '\n\nVer convocatoria en Calvario: ' + url.href);
+}
+
 function changeMonth(direction) {
   const [year, month] = selected.split('-').map(Number);
   selected = new Date(Date.UTC(year, month - 1 + direction, 1)).toISOString().slice(0,10);
@@ -133,6 +145,7 @@ export async function eventPage(content, ctx, id, action) {
     try {
       detail = await api('/events/' + id);
       event = detail.event;
+      if (content.isConnected && (!action || action === 'responder')) ctx.confirmEventReading(id);
     } catch (error) {
       if (!error.network) throw error;
       ctx.networkFailure(error);
@@ -200,7 +213,8 @@ export async function eventPage(content, ctx, id, action) {
     '<p class="event-description muted">' + icon('clock') + (event.invited === 0 ? 'No estás convocado a este evento.' : open ? 'Puedes responder hasta el inicio del evento.' :
       'Las respuestas están cerradas para este evento.') + '</p>' +
     (open && event.invited !== 0 ? '<a class="button primary event-action" href="' + href + '/responder"><span>' + icon('clipboard') +
-      'Responder asistencia</span>' + icon('arrow') + '</a>' : '') + '</section>';
+      ((pending && !pending.error ? pending.value : event.intention) === 'unset' ? 'Responder asistencia' : 'Cambiar intención') +
+      '</span>' + icon('arrow') + '</a>' : '') + '</section>';
   content.innerHTML = '<div class="event-view">' + prev + '<div class="event-layout">' +
     '<section class="card stack event-overview"><header class="event-heading">' +
     '<div class="event-labels">' + pill(event.type,'accent event-kind') +
@@ -215,12 +229,14 @@ export async function eventPage(content, ctx, id, action) {
       (event.location && event.town ? '<p class="muted">' + esc(event.town) + '</p>' : '') + '</div></div>' : '') +
     (event.meeting ? '<div class="info-line"><span class="tile">' + icon('compass') + '</span><div><strong>Punto de encuentro</strong>' +
       '<p class="muted pre">' + esc(event.meeting) + '</p></div></div>' : '') + '</div>' +
-    (itinerary ? attendancePanel + itineraryPanel : mapPanel) +
-    (map || detail ? '<div class="event-location-actions">' +
-      (map ? '<a class="button primary" target="_blank" rel="noopener noreferrer" href="https://www.google.com/maps/search/?api=1&amp;query=' +
+    '<div class="event-location-actions">' +
+      '<a class="button section-action event-whatsapp" href="' + esc(whatsappEventLink(event,places)) +
+      '" target="_blank" rel="noopener noreferrer">' + icon('share') + 'Compartir por WhatsApp</a>' +
+      (map ? '<a class="button secondary" target="_blank" rel="noopener noreferrer" href="https://www.google.com/maps/search/?api=1&amp;query=' +
         map + '">' + icon('compass') + 'Abrir en mapas</a>' : '') +
-      (detail ? '<a class="button quiet" href="/api/events/' + id + '/calendar">' + icon('calendario') + 'Exportar .ics</a>' : '') + '</div>' : '') +
+      (detail ? '<a class="button quiet" href="/api/events/' + id + '/calendar">' + icon('calendario') + 'Exportar .ics</a>' : '') + '</div>' +
     (detail ? '<p class="event-description muted">La exportación crea una copia. Consulta aquí los cambios posteriores.</p>' : '') +
+    (itinerary ? attendancePanel + itineraryPanel : mapPanel) +
     '</section><div class="stack event-side">' + (itinerary ? '' : attendancePanel) +
     (detail ? '<div class="row-list event-links">' +
     row('Asistentes',responses,href + '/asistentes','users') +

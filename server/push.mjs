@@ -3,6 +3,11 @@ import { Buffer } from 'node:buffer';
 import { sendNotification } from 'web-push';
 import { transaction } from './store.mjs';
 import { requireThat } from './http.mjs';
+import { eventNoticeTitles } from './events.mjs';
+import { materialRequestNoticeTitle } from './material.mjs';
+import { canManageMaterial } from '../src/roles.js';
+
+const eventKinds = new Map(Object.entries(eventNoticeTitles).map(([kind,title]) => [title,kind]));
 
 const publicHosts = ['fcm.googleapis.com'];
 const suffixes = ['.push.apple.com','.push.services.mozilla.com','.notify.windows.com'];
@@ -95,9 +100,13 @@ export function createPushWorker(db, deliver, { now = Date.now } = {}) {
       });
       for (const job of jobs) {
         const current = await db.prepare(`
-          SELECT j.attempts, c.kind FROM push_jobs j JOIN push_subscriptions p ON p.id = j.subscription_id
+          SELECT j.attempts, c.kind, c.poll, n.title, n.author_id, m.role,
+            e.id AS event_id, e.title AS event_title, e.type AS event_type, e.starts, e.cancelled
+          FROM push_jobs j JOIN push_subscriptions p ON p.id = j.subscription_id
+          JOIN notices n ON n.id = j.notice_id
           JOIN members m ON m.id = p.member_id JOIN sessions s ON s.token = p.session_token
           LEFT JOIN notice_content c ON c.notice_id = j.notice_id
+          LEFT JOIN events e ON e.id = n.event_id
           WHERE j.notice_id = ? AND j.subscription_id = ? AND j.lease = ? AND m.status = 'active'
             AND s.expires > ?
             AND (COALESCE(c.kind, 'message') <> 'access_request' OR m.role = 'director')
@@ -106,9 +115,21 @@ export function createPushWorker(db, deliver, { now = Date.now } = {}) {
           await remove.run(job.notice_id,job.id,claim);
           continue;
         }
+        let kind = current.kind === 'access_request' ? current.kind : current.poll ? 'poll' : null;
+        if (current.event_id && !current.kind) kind = eventKinds.get(current.title) ?? kind;
+        if (!current.event_id && !current.author_id && current.title === materialRequestNoticeTitle) kind = 'material_request';
+        const remaining = kind === 'event_reminder' ? Date.parse(current.starts) - now() : 0;
+        if ((kind === 'material_request' && !canManageMaterial(current.role)) ||
+            (kind === 'event_reminder' && (current.cancelled || remaining <= 0))) {
+          await remove.run(job.notice_id,job.id,claim);
+          continue;
+        }
         try {
+          const reminder = kind === 'event_reminder' ? {
+            title:current.event_title, rehearsal:current.event_type === 'Ensayo', minutes:Math.ceil(remaining / 60000),
+          } : null;
           await deliver({ endpoint:job.endpoint, keys:{ p256dh:job.p256dh,auth:job.auth } },
-            { notice:job.notice_id, binding:job.id, ...(current.kind === 'access_request' ? { kind:current.kind } : {}) });
+            { notice:job.notice_id, binding:job.id, ...(kind ? { kind } : {}), ...(reminder ? { reminder } : {}) });
           await remove.run(job.notice_id,job.id,claim);
         } catch (error) {
           const status = error?.statusCode;

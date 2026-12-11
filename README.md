@@ -88,22 +88,6 @@ Para reemplazar un PDF, abre la obra y elige **Subir nueva versión**. Al valida
 
 En **Repertorio → Ver obra → Grabación de la marcha**, los responsables de repertorio pueden subir un MP3, M4A o WAV de hasta 12 MB y añadir un enlace a YouTube. El audio requiere conexión y una cuenta activa. Los eventos enlazan la grabación actual de cada obra.
 
-### Audio para practicar una partitura PDF
-
-En **Repertorio → Ver obra → Partituras**, abre una parte publicada y pulsa **Generar audio**. El proceso toma el PDF existente y deja una pista en revisión. Puedes escucharla, descargar el MusicXML para corregirlo en MuseScore, subir una pista corregida o descartar el borrador. Al pulsar **Publicar audio**, los músicos con acceso a ese PDF ven **Escuchar mi parte** y pueden cambiar la velocidad. Cada versión del PDF tiene su propio audio.
-
-Instala Audiveris y MuseScore Studio en el equipo que va a procesar la cola. Configura las rutas absolutas `CALVARIO_AUDIVERIS` y `CALVARIO_MUSESCORE` como en `.env.example`. Si necesitas reconocer texto impreso, configura también los idiomas de Tesseract en ese equipo. [Instaladores de Audiveris](https://audiveris.github.io/audiveris/_pages/tutorials/install/binaries/) · [Idiomas OCR](https://audiveris.github.io/audiveris/_pages/guides/main/languages/) · [MuseScore Studio en línea de comandos](https://handbook.musescore.org/appendix/command-line-usage)
-
-Arranca el proceso con este comando.
-
-```sh
-npm run score-audio
-```
-
-El proceso usa la misma base que Calvario. Para la demo ejecuta `npm run score-audio -- --demo`, y añade `--once` si quieres procesar un único trabajo y cerrar el conversor. Para el piloto, aplica el esquema vigente de Calvario y configura las variables de conexión privada de Supabase en el equipo del conversor. Mantén el proceso activo para atender la cola desde la web. Cada tarea tiene un directorio temporal que se elimina al terminar y un límite de tiempo. El audio y el MusicXML permanecen en el esquema privado.
-
-Para probar el reconocimiento en la demo, sube un PDF con notas musicales y valídalo desde Repertorio.
-
 ## Conectar Supabase
 
 1. Crea un proyecto de pruebas. En **Connect**, copia la cadena **Session pooler** del puerto 5432. También se admite la conexión directa si tu red tiene IPv6. Sustituye el marcador de contraseña y aplica codificación URL si contiene caracteres reservados.
