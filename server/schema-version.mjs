@@ -1,1 +1,1 @@
-export const postgresSchemaVersion = 16;
+export const postgresSchemaVersion = 17;

@@ -2,8 +2,8 @@ import { DatabaseSync } from 'node:sqlite';
 import { digest } from './security.mjs';
 
 const newTables = ['material_items','material_loans','catalog_values'];
-const tables = ['members','events','intentions','presence','notices','inbox','formations','templates',
-  'works','files','google_identities','audit',...newTables,'material_requests','event_members','work_recordings','event_repertoire','event_itineraries',
+const tables = ['catalog_values','members','events','intentions','presence','notices','inbox','formations','templates',
+  'works','files','google_identities','audit','material_items','material_loans','material_requests','event_members','work_recordings','event_repertoire','event_itineraries',
   'notice_content','notice_votes','score_audio'];
 const sessionTables = ['sessions','account_tokens','push_subscriptions','push_jobs'];
 
@@ -21,8 +21,8 @@ export async function importSqlite(destination,filename) {
   try {
     source.exec('BEGIN');
     const { user_version: version } = source.prepare('PRAGMA user_version').get();
-    if (version < 3 || version > 18) {
-      throw new Error('Usa una copia de SQLite con una versión de esquema entre 3 y 18.');
+    if (version < 3 || version > 19) {
+      throw new Error('Usa una copia de SQLite con una versión de esquema entre 3 y 19.');
     }
     if (source.prepare('PRAGMA foreign_key_check').get()) throw new Error('La copia SQLite contiene relaciones no válidas.');
     return await destination.transaction(async () => {

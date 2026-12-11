@@ -511,6 +511,35 @@ test('dirección crea obras y carga partituras que siguen privadas hasta su vali
   assert.equal((await musician(pdf)).type,'application/pdf');
 });
 
+test('el catálogo vincula por ID las fichas y los PDF con coincidencia inequívoca', async () => {
+  const instrument = await director('/catalog-values','POST',{ kind:'instrument',label:'Bombardino' });
+  const voice = await director('/catalog-values','POST',{ kind:'voice',label:'1',instrument:'Bombardino' });
+  const { data:work } = await director('/works','POST',{ title:'Prueba de catálogo compartido',authors:'Prueba',genre:'Marcha' });
+  try {
+    assert.equal(instrument.status,201);
+    assert.equal(voice.status,201);
+    const member = await director('/management/members','POST',{ name:'Ficha de prueba',instrument:'Bombardino',voice:'1' });
+    assert.equal(member.status,201);
+    const upload = label => director('/works/' + work.id + '/scores','POST',{
+      name:'bombardino.pdf',instrument:'Bombardino',voice:label,content:samplePdf('Bombardino').toString('base64'),
+    });
+    const matching = await upload('1°');
+    const unresolved = await upload('');
+    assert.equal(matching.status,201);
+    assert.equal(unresolved.status,201);
+    for (const [table,id,expected] of [
+      ['members',member.data.id,voice.data.id],
+      ['files',matching.data.id,voice.data.id],
+      ['files',unresolved.data.id,null],
+    ]) {
+      const linked = await db.prepare('SELECT catalog_instrument_id,catalog_voice_id FROM ' + table + ' WHERE id = ?').get(id);
+      assert.deepEqual({ ...linked },{ catalog_instrument_id:instrument.data.id,catalog_voice_id:expected });
+    }
+  } finally {
+    assert.equal((await director('/catalog-values/' + instrument.data.id,'DELETE',{})).status,200);
+  }
+});
+
 test('las variantes de las voces solo coinciden dentro del mismo instrumento y parte', () => {
   const member = (instrument,voice,secondary_voice = '') => ({ instrument,voice,secondary_voice });
   const score = (instrument,voice) => ({ instrument,voice });
@@ -525,7 +554,9 @@ test('las variantes de las voces solo coinciden dentro del mismo instrumento y p
   assert.ok(!samePart(score('Corneta','Corneta 2ª Acordes'),member('Corneta','Segunda')));
   assert.ok(!samePart(score('Corneta','Trompeta 2ª'),member('Corneta','Segunda')));
   assert.ok(!samePart(score('Tuba','Primera'),member('Bombardino','1')));
-  assert.ok(!samePart(score('Bombardino',''),member('Bombardino','1','2')));
+  assert.ok(samePart(score('Bombardino',''),member('Bombardino','1','2')));
+  assert.ok(samePart(score('Percusión',''),member('Percusión','Tambor')));
+  assert.ok(!samePart(score('Bombardino',''),member('Tuba','1')));
 });
 
 test('el ZIP y los enlaces directos aplican instrumento, voz y versión vigente', async () => {
@@ -608,13 +639,13 @@ test('el ZIP y los enlaces directos aplican instrumento, voz y versión vigente'
   const noVoice = await publish(book.data.id,'bombardino-sin-voz.pdf','Bombardino','');
   try {
     assert.equal((await director(member,'PUT',{ ...profile,instrument:'Bombardino',voice:'Voz 1',secondary_voice:'Segunda' })).status,200);
-    assert.deepEqual(new Set((await lookup()).map(file => file.id)),new Set([first,second]));
-    for (const id of [first,second]) assert.equal((await musician('/files/' + id)).status,200);
-    for (const id of [third,noVoice]) assert.equal((await musician('/files/' + id)).status,404);
-    const parts = await musician('/scores/export','POST',{ ids:[first,second] });
+    assert.deepEqual(new Set((await lookup()).map(file => file.id)),new Set([first,second,noVoice]));
+    for (const id of [first,second,noVoice]) assert.equal((await musician('/files/' + id)).status,200);
+    assert.equal((await musician('/files/' + third)).status,404);
+    const parts = await musician('/scores/export','POST',{ ids:[first,second,noVoice] });
     assert.equal(parts.status,200);
-    assert.equal(Object.keys(unzipSync(parts.data)).length,2);
-    assert.equal((await musician('/scores/export','POST',{ ids:[first,noVoice] })).status,404);
+    assert.equal(Object.keys(unzipSync(parts.data)).length,3);
+    assert.equal((await musician('/scores/export','POST',{ ids:[first,third] })).status,404);
   } finally {
     await director(member,'PUT',{ ...profile,secondary_voice:'' });
   }

@@ -1,5 +1,25 @@
 # Seguimiento del desarrollo
 
+## 2026-12-11 · Edición de miembros
+
+- La ficha, los permisos y la baja tienen secciones propias. En pantallas estrechas los selectores musicales ocupan el ancho disponible. El selector de rol comunica los permisos asociados y la baja mantiene su confirmación.
+- Caché PWA v69. Pasaron `npm run check`, 49 pruebas generales y 41 con PostgreSQL. Se confirmó que el piloto ya tenía el esquema 17.
+
+## 2026-12-11 · Tarjetas de Repertorio
+
+- RF25–RF32. Las tarjetas mantienen el contador de partituras a la derecha y permiten que los títulos y créditos largos ocupen varias líneas. Caché PWA v68.
+- Pasaron `npm run check` y las 49 pruebas generales. Se comprobó en Chromium la alineación con 1, 2 y 112 partituras entre 320 y 768 px, así como la apertura de la tarjeta. Incluido en la publicación v69.
+
+## 2026-12-11 · Partituras para todas las voces
+
+- Los PDF de repertorio sin voz asignada quedan disponibles para todas las voces de su mismo instrumento y se identifican como «Todas las voces». La regla es común al catálogo, al acceso sin conexión y a las descargas. Los PDF con una voz concreta conservan su asignación. Caché PWA v67.
+- Publicado en Supabase y GitHub Pages (`332cd91`). En el piloto la regla incluye los 25 PDF sin voz de Bombardino, los 25 de Percusión y los 2 de Corneta. Pasaron 49 pruebas generales y 41 con PostgreSQL.
+
+## 2026-12-11 · Referencias compartidas del catálogo musical
+
+- Los miembros y los PDF de repertorio guardan referencias al catálogo existente. Se vinculan por instrumento y voz cuando hay una coincidencia inequívoca. Las etiquetas históricas de Bombardino `1°` y `2º` se enlazan a `1` y `2`. La migración conserva el valor original de la voz.
+- PostgreSQL v17 y SQLite v19. Los disparadores mantienen las referencias desde las rutas existentes de alta, edición y carga. Esta fase conserva las etiquetas de texto y los permisos vigentes. Queda pendiente que los formularios y la autorización del repertorio usen los identificadores directamente.
+
 ## 2026-12-11 · Etiquetas equivalentes de las partituras
 
 - RF25–RF32. El repertorio, las descargas y el acceso sin conexión reconocen variantes de una voz dentro del mismo instrumento, como `1°`, `Voz 1` y `Primera`, o `Trompeta 1ª A` y `Primera A`. Se conservan las diferencias de parte como A, B y Acordes y la asignación de los PDF con la voz en blanco. Caché PWA v66.
