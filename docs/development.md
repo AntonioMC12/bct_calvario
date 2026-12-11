@@ -1,5 +1,11 @@
 # Seguimiento del desarrollo
 
+## 2026-12-11 · Edición del perfil personal
+
+- RF05–RF08 y CP01. En Perfil → Ajustes y cuenta → Editar perfil, cada miembro puede guardar su nombre, apellidos, apodo, teléfono y dirección, y cargar, sustituir o quitar la foto. Los nombres existentes se mantienen completos hasta que el miembro los separe. La dirección y el teléfono se consultan desde la cuenta del titular y quedan fuera de la caché sin conexión.
+- La foto usa el avatar del perfil y de la navegación. El navegador recorta la imagen a un formato cuadrado y guarda una miniatura JPEG de hasta 256 px. La API solo permite editar el perfil de la cuenta activa y valida el tamaño y formato de la miniatura. SQLite v17, esquema Calvario de PostgreSQL v15 y caché PWA v63.
+- Pasaron `npm run check`, 46 pruebas generales y 38 con PostgreSQL. Chromium y WebKit verificaron el formulario a 320, 390 y 1200 px, la persistencia, la cancelación y la retirada de la foto. La publicación del piloto requiere aplicar la migración `upgrade-from-v14.sql` y desplegar la API y la PWA.
+
 ## 2026-12-11 · Ajustes de cuenta en Perfil
 
 - RF05–RF08 y CP01. Se retiran Actualizar datos y Acceso con Google de Perfil. Cerrar sesión pasa a ocupar todo el ancho de su fila. La sincronización automática y la entrada con Google para las cuentas vinculadas siguen disponibles. Caché PWA v62.

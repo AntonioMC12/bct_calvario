@@ -117,6 +117,7 @@ svg { display: block; }
   color: var(--ink); border: 1px solid var(--line); border-radius: 50%; font-weight: 700; text-decoration: none;
 }
 .avatar.large { width: 66px; height: 66px; background: var(--ivory); font-size: 1.1rem; }
+.avatar img { width: 100%; height: 100%; border-radius: inherit; object-fit: cover; }
 
 .layout { min-height: 100vh; }
 .rail { position: fixed; inset: auto 0 0; z-index: 5; }
@@ -324,6 +325,16 @@ a.row:hover { background: var(--paper); }
 .profile-card + .row-list, .row-list + .actions, .row-list + .muted, #view > section + section { margin-top: 1rem; }
 .profile-layout { display: grid; align-items: start; gap: 1rem; }
 .appearance-setting { display: grid; grid-template-columns: minmax(0,1fr) minmax(100px,135px); }
+.profile-editor { max-width: 40rem; }
+.profile-contact-fields { grid-template-columns: repeat(auto-fit,minmax(min(100%,12rem),1fr)); }
+.profile-photo-field { display: grid; grid-template-columns: auto minmax(0,1fr); align-items: start; gap: .8rem; }
+.profile-photo-field .avatar { background: var(--soft-red); color: var(--link); }
+.profile-photo-field input[type='file'] { width: 100%; min-width: 0; font-size: .83rem; }
+.profile-photo-field input::file-selector-button {
+  min-height: 44px; margin-inline-end: .55rem; padding-inline: .65rem; border: 0; border-radius: 7px;
+  background: var(--ivory); color: var(--link); font: inherit; font-weight: 650; cursor: pointer;
+}
+.profile-photo-field .profile-photo-remove { margin-top: .5rem; }
 :is(.profile-layout,.attendance-report) .section-head h2 { display: flex; align-items: center; gap: .45rem; }
 :is(.profile-layout,.attendance-report) h2 .icon { color: var(--link); width: 18px; height: 18px; }
 .member-heading { display: flex; gap: .75rem; align-items: center; min-width: 0; }

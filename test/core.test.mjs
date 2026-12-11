@@ -72,6 +72,43 @@ after(async () => {
   await close();
 });
 
+test('cada miembro edita solo su perfil y puede conservar o quitar su foto', async () => {
+  const anonymous = client();
+  assert.equal((await anonymous('/profile')).status,401);
+  const original = (await musician('/profile')).data;
+  assert.deepEqual(original,{ given_name:'Cuenta musician',family_name:'',address:'',phone:'',nickname:'',photo:'' });
+  const photo = '/9j/4AAQSkZJRgABAQAAAQABAAD/2wBDAAgGBgcGBQgHBwcJCQgKDBQNDAsLDBkSEw8UHRofHh0aHBwgJC4nICIsIxwcKDcpLDAxNDQ0Hyc5PTgyPC4zNDL/' +
+    '2wBDAQkJCQwLDBgNDRgyIRwhMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjL/' +
+    'wAARCAABAAEDASIAAhEBAxEB/8QAFQABAQAAAAAAAAAAAAAAAAAAAAb/xAAUEAEAAAAAAAAAAAAAAAAAAAAA/' +
+    '8QAFQEBAQAAAAAAAAAAAAAAAAAABQb/xAAUEQEAAAAAAAAAAAAAAAAAAAAA/9oADAMBAAIRAxEAPwCUACrZ/9k=';
+  const input = {
+    given_name:'María del Mar',family_name:'García Ruiz',address:'Calle de prueba, 1\nCórdoba',phone:'+34 600 000 000',nickname:'Mari',photo,
+  };
+  try {
+    assert.equal((await anonymous('/profile','PUT',input)).status,401);
+    assert.equal((await musician('/profile','PUT',input,{ 'X-Calvario-Account':ids.admin })).status,409);
+    assert.equal((await musician('/profile','PUT',{ ...input,photo:'PHN2Zy8+' })).status,422);
+    assert.equal((await musician('/profile','PUT',{ ...input,given_name:'' })).status,422);
+    const saved = await musician('/profile','PUT',{ ...input,id:ids.admin,role:'director' });
+    assert.deepEqual(saved,{ status:200,type:'application/json; charset=utf-8',
+      data:{ name:'María del Mar García Ruiz',profile_nickname:'Mari',profile_photo:photo } });
+    assert.deepEqual((await musician('/profile')).data,input);
+    const dashboard = (await musician('/dashboard')).data.member;
+    assert.equal(dashboard.role,'musician');
+    assert.equal(dashboard.profile_photo,photo);
+    assert.equal(dashboard.profile_address,undefined);
+    assert.equal(dashboard.profile_phone,undefined);
+    assert.equal((await admin('/profile')).data.given_name,'Cuenta admin');
+    const details = { ...input };
+    delete details.photo;
+    assert.equal((await musician('/profile','PUT',{ ...details,nickname:'Mar' })).data.profile_photo,photo);
+    assert.equal((await musician('/profile','PUT',{ ...details,photo:'' })).data.profile_photo,'');
+    assert.equal((await musician('/profile')).data.photo,'');
+  } finally {
+    await musician('/profile','PUT',original);
+  }
+});
+
 test('dos cuentas de Dirección consultan el mismo informe agregado sin motivos privados', async () => {
   const saved = await director('/events','POST',{ ...previous,title:'Ensayo para informe' });
   assert.equal(saved.status,201);

@@ -21,8 +21,8 @@ export async function importSqlite(destination,filename) {
   try {
     source.exec('BEGIN');
     const { user_version: version } = source.prepare('PRAGMA user_version').get();
-    if (version < 3 || version > 16) {
-      throw new Error('Usa una copia de SQLite con una versión de esquema entre 3 y 16.');
+    if (version < 3 || version > 17) {
+      throw new Error('Usa una copia de SQLite con una versión de esquema entre 3 y 17.');
     }
     if (source.prepare('PRAGMA foreign_key_check').get()) throw new Error('La copia SQLite contiene relaciones no válidas.');
     return await destination.transaction(async () => {

@@ -28,15 +28,15 @@ await Promise.all([
   mkdir(join(shared,'src'),{ recursive:true }),
 ]);
 const src = ['access.js','connection.js','event-itinerary.js','events.js','google.js','install.js','itinerary.js','main.js','management.js','material.js','notice-text.js','notice-ui.js','part-options.js','parts.js','push.js',
-  'repertoire.js','recordings.js','pdf-viewer.js','report.js','roles.js','storage.js','styles.css','theme.js','time.js','ui.js'];
+  'repertoire.js','recordings.js','pdf-viewer.js','profile.js','report.js','roles.js','storage.js','styles.css','theme.js','time.js','ui.js'];
 const assets = ['escudo.png','escudo_calvario_vector.svg','icon-192.png','icon-512.png','google-g.png','login-hero.jpg','inter.woff2','cinzel.woff2',
   'plus-jakarta-sans.woff2','inter-LICENSE.txt','cinzel-LICENSE.txt','plus-jakarta-sans-LICENSE.txt'];
 const domain = ['account-mail','api','catalog-values','events','formations','google','http','material','members','music','notices','push','recordings','score-audio',
-  'schema-version','security','store'];
+  'profile','schema-version','security','store'];
 const html = await readFile('index.html','utf8');
 const pnoaOrigin = 'https://tms-pnoa-ma.idee.es';
 const csp = "default-src 'self'; script-src 'self' 'wasm-unsafe-eval' https://www.gstatic.com https://apis.google.com; " +
-  "style-src 'self'; img-src 'self' " + pnoaOrigin + "; font-src 'self'; media-src blob:; object-src 'none'; base-uri 'none'; form-action 'self'; " +
+  "style-src 'self'; img-src 'self' data: blob: " + pnoaOrigin + "; font-src 'self'; media-src blob:; object-src 'none'; base-uri 'none'; form-action 'self'; " +
   "frame-src https://www.google.com/maps https://*.firebaseapp.com https://apis.google.com https://accounts.google.com; " +
   "connect-src 'self' https://identitytoolkit.googleapis.com https://securetoken.googleapis.com https://*.firebaseapp.com https://tiles.openfreemap.org " +
   pnoaOrigin + " " + edge.origin;
@@ -55,6 +55,7 @@ const postgresSql = await Promise.all([
   readFile('server/postgres/012-event-itineraries.sql','utf8'),
   readFile('server/postgres/013-notice-polls.sql','utf8'),
   readFile('server/postgres/014-score-audio.sql','utf8'),
+  readFile('server/postgres/015-personal-profile.sql','utf8'),
 ]);
 const migration = sql => 'BEGIN;\nSELECT pg_advisory_xact_lock(741697124518);\n' + sql + '\nCOMMIT;\n';
 

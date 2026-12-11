@@ -34,7 +34,7 @@ npx supabase login
 npx supabase db query --remote=vsmmpccqaywetuiyhevm --read-only "SELECT to_regnamespace('calvario') AS schema, to_regclass('calvario.schema_version') AS version_table;"
 ```
 
-Si el esquema está libre, inicialízalo con `dist/piloto/edge/schema.sql`. Si ya existe, consulta `calvario.schema_version`. Para actualizar a la versión 14, haz una copia y usa el archivo `upgrade-from-vN.sql` de `dist/piloto/edge`, donde N es la versión instalada (de 1 a 13). Si ya está en la versión 14, pasa al despliegue de la función.
+Si el esquema está libre, inicialízalo con `dist/piloto/edge/schema.sql`. Si ya existe, consulta `calvario.schema_version`. Para actualizar a la versión 15, haz una copia y usa el archivo `upgrade-from-vN.sql` de `dist/piloto/edge`, donde N es la versión instalada (de 1 a 14). Si ya está en la versión 15, pasa al despliegue de la función.
 
 ```powershell
 npx supabase db query --remote=vsmmpccqaywetuiyhevm --file dist/piloto/edge/schema.sql --yes
@@ -66,6 +66,10 @@ Los músicos pueden solicitar acceso desde **Solicitar acceso** en la pantalla d
 
 En **Gestión → Material**, Dirección puede registrar cada pieza con su código, categoría y estado, prestarla a un miembro activo y registrar la devolución. El historial se conserva al archivar la pieza. Los músicos acceden a **Perfil → Mi material → Pedir material** para consultar las unidades disponibles y enviar o cancelar solicitudes. Dirección y Administración las aprueban o rechazan desde **Gestión → Material**; la aprobación registra el préstamo y descuenta la unidad disponible. En **Gestión → Catálogo musical** Dirección define los instrumentos de la banda y las voces o partes de cada uno, además de los géneros. Al solicitar acceso, se elige un instrumento y, si tiene voces configuradas, una de sus voces.
 
+## Perfil personal
+
+En **Perfil → Ajustes y cuenta → Editar perfil**, cada miembro puede cambiar su nombre, apellidos, apodo, teléfono y dirección, y cargar, sustituir o quitar su foto. La dirección, el teléfono y el apodo se consultan desde la cuenta del titular. El nombre completo se usa en los listados de la banda.
+
 ## Convocatorias
 
 En **Calendario → Nuevo evento → Destinatarios** puedes convocar a toda la banda o combinar miembros individuales y grupos por instrumento. La selección se fija al guardar. Los avisos, las respuestas y la lista de presencia se dirigen a los convocados.
@@ -94,7 +98,7 @@ Arranca el proceso con este comando.
 npm run score-audio
 ```
 
-El proceso usa la misma base que Calvario. Para la demo ejecuta `npm run score-audio -- --demo`, y añade `--once` si quieres procesar un único trabajo y cerrar el conversor. Para el piloto, aplica el esquema PostgreSQL 14 y configura las variables de conexión privada de Supabase en el equipo del conversor. Mantén el proceso activo para atender la cola desde la web. Cada tarea tiene un directorio temporal que se elimina al terminar y un límite de tiempo. El audio y el MusicXML permanecen en el esquema privado.
+El proceso usa la misma base que Calvario. Para la demo ejecuta `npm run score-audio -- --demo`, y añade `--once` si quieres procesar un único trabajo y cerrar el conversor. Para el piloto, aplica el esquema vigente de Calvario y configura las variables de conexión privada de Supabase en el equipo del conversor. Mantén el proceso activo para atender la cola desde la web. Cada tarea tiene un directorio temporal que se elimina al terminar y un límite de tiempo. El audio y el MusicXML permanecen en el esquema privado.
 
 Para probar el reconocimiento en la demo, sube un PDF con notas musicales y valídalo desde Repertorio.
 

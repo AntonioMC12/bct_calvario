@@ -29,6 +29,7 @@ test('Pages solo publica recursos estáticos y la API Edge conserva la autorizac
     assert.match(pageHtml,/src="\.\/src\/main\.js"/);
     assert.match(pageHtml,/connect-src [^"]+vsmmpccqaywetuiyhevm\.supabase\.co/);
     assert.match(pageHtml,/img-src [^;"]+https:\/\/tms-pnoa-ma\.idee\.es/);
+    assert.match(pageHtml,/img-src [^;"]+data: blob:/);
     assert.match(pageHtml,/connect-src [^;"]+https:\/\/tms-pnoa-ma\.idee\.es/);
     for (const resource of ['pdf.min.mjs','pdf.worker.min.mjs','LICENSE','standard_fonts/LiberationSans-Regular.ttf','wasm/openjpeg.wasm']) {
       assert.ok((await readFile(join(target,'pages','public','pdfjs',resource))).length > 0);
@@ -39,6 +40,7 @@ test('Pages solo publica recursos estáticos y la API Edge conserva la autorizac
     }
     assert.match(await readFile(join(target,'pages','src','visor-itinerario','escena.js'),'utf8'),/\.\.\/\.\.\/public\/maplibre\/maplibre-gl-worker\.mjs/);
     assert.match(await readFile(join(target,'edge','upgrade-from-v11.sql'),'utf8'),/CREATE TABLE calvario\.event_itineraries/);
+    assert.match(await readFile(join(target,'edge','upgrade-from-v14.sql'),'utf8'),/ADD COLUMN profile_photo/);
     const { createEdgeHandler } = await import(pathToFileURL(join(target,'edge','supabase','functions','calvario-api','handler.mjs')));
     const mailbox = [];
     const handler = createEdgeHandler(db,{ site,sendMail: async message => mailbox.push(message),background:action => action() });
@@ -80,6 +82,10 @@ test('Pages solo publica recursos estáticos y la API Edge conserva la autorizac
     const data = await request('/api/dashboard','GET',null,sessionToken);
     assert.equal(data.status,200);
     assert.equal((await data.json()).member.id,'test');
+    const profile = await request('/api/profile','PUT',{ given_name:'Miembro',family_name:'del piloto',phone:'600 000 000' },sessionToken);
+    assert.equal(profile.status,200);
+    assert.equal((await profile.json()).name,'Miembro del piloto');
+    assert.equal((await (await request('/api/profile','GET',null,sessionToken)).json()).phone,'600 000 000');
     const score = samplePdf();
     await db.exec("INSERT INTO works VALUES ('work','Obra','Autor','Marcha')");
     await db.prepare(`INSERT INTO files(id,work_id,name,instrument,voice,content,digest,approved)
@@ -109,6 +115,7 @@ test('Pages solo publica recursos estáticos y la API Edge conserva la autorizac
     assert.equal(pending.status,'pending');
     assert.equal(pending.needsEmailVerification,false);
     assert.equal((await manual('/dashboard','GET',null,pendingToken)).status,403);
+    assert.equal((await manual('/profile','GET',null,pendingToken)).status,403);
     assert.equal((await manual('/request-access','POST',input)).status,409);
     assert.equal((await manual('/requests/' + pending.id,'PUT',{ status:'active' },pendingToken)).status,403);
     await db.prepare("UPDATE members SET role = 'director' WHERE id = 'test'").run();

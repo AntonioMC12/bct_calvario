@@ -1,5 +1,5 @@
 import { actionLink, back, bindForm, button, dayKey, displayTime, empty, errorRegion, esc, eventCard, fullDate, header, icon,
-  initials, instrument, intention, matchesScore, options, pill, presence, role, row, sectionTitle, segment, timeRange } from './ui.js';
+  instrument, intention, matchesScore, options, pill, presence, role, row, sectionTitle, segment, timeRange } from './ui.js';
 import { cacheDashboard, clearLocalSignout, clearPrivate, getLocal, localSignoutPending, markLocalSignout, savePending, savedFiles } from './storage.js';
 import { calendar, eventPage } from './events.js';
 import { repertoire, downloads } from './repertoire.js';
@@ -14,6 +14,7 @@ import { installedApp, mobileDevice, updateInstallGuide } from './install.js';
 import { backend, captureSession, clearSession, hosted, openPrivateLink, suspendSession } from './connection.js';
 import { canManage } from './roles.js';
 import { renderNoticeText, showNoticePoll } from './notice-ui.js';
+import { editProfile, profileAvatar } from './profile.js';
 
 const shell = document.querySelector('#shell');
 const dialog = document.querySelector('#dialog');
@@ -410,8 +411,9 @@ function profile(content, mode) {
     '<circle cx="22" cy="22" r="19"/><circle cx="22" cy="22" r="19" pathLength="100" stroke-dasharray="' + rate + ' 100"/>' +
     '</svg><span>' + (verified.length ? rate + '%' : '—') + '</span></span>';
   content.innerHTML = header('Mi perfil') + '<div class="profile-layout"><div class="stack">' +
-    '<section class="card profile-card"><span class="avatar large">' + initials(member.name) +
+    '<section class="card profile-card"><span class="avatar large">' + profileAvatar(member) +
     '</span><div class="profile-identity"><div class="profile-name"><h2>' + esc(member.name) + '</h2>' + pill(role[member.role],'accent') + '</div>' +
+    (member.profile_nickname ? '<p class="muted">' + esc(member.profile_nickname) + '</p>' : '') +
     (part ? '<p class="profile-part muted">' + icon('repertorio') + part + '</p>' : '') +
     (member.email ? '<p class="muted">' + esc(member.email) + '</p>' : '') + '</div></section>' +
     '<section>' + sectionTitle('Mi actividad') + '<div class="profile-activity">' +
@@ -422,6 +424,7 @@ function profile(content, mode) {
     icon('download') + '</span></span><strong>' + state.saved.size + (state.saved.size === 1 ? ' partitura' : ' partituras') +
     '</strong><span class="muted">Guardadas en este dispositivo</span></a></div></section></div>' +
     '<div class="stack"><section>' + sectionTitle('Ajustes y cuenta') + '<div class="row-list">' +
+    row('Editar perfil','Datos personales y foto','#/perfil/editar','pencil') +
     row('Mi material','Solicitudes y préstamos de la banda','#/perfil/material','grid') +
     '<div class="row appearance-setting"><div><label for="theme-choice">Tema</label>' +
     '<p class="muted" id="theme-help">Se guarda en este dispositivo.</p></div>' +
@@ -482,12 +485,12 @@ async function render() {
     brand + '<nav aria-label="Navegación principal">' + nav +
     (hasManagementTools(state) ? '<a href="#/gestion"' + (route === 'gestion' ? ' aria-current="page"' : '') +
     '>' + icon('gestion') + '<span>Gestión</span></a>' : '') +
-    '</nav><a class="rail-footer" href="#/perfil"><span class="avatar">' + initials(state.member.name) + '</span>' +
+    '</nav><a class="rail-footer" href="#/perfil"><span class="avatar">' + profileAvatar(state.member) + '</span>' +
     '<span class="rail-person"><strong>' + esc(state.member.name) + '</strong><span>' + esc(role[state.member.role]) + '</span></span></a>' +
     '</aside><div class="main-area">' +
     '<div class="mobile-brand"><div class="mobile-heading"><a class="mobile-emblem" href="#/inicio" aria-label="Inicio de Calvario">' +
     emblem + '</a><span>' + esc(pageLabel) + '</span></div><a class="avatar" href="#/perfil" aria-label="Mi perfil">' +
-    initials(state.member.name) + '</a></div><main id="content" tabindex="-1">' +
+    profileAvatar(state.member) + '</a></div><main id="content" tabindex="-1">' +
     '<div id="connection"></div><div id="view" data-section="' + esc(route) + '" data-root="' + (!id) + '"></div></main></div></div>';
   const skip = shell.querySelector('.skip');
   skip.addEventListener('click', event => { event.preventDefault(); shell.querySelector('main').focus(); });
@@ -504,6 +507,11 @@ async function render() {
     else if (route === 'avisos') bindNotices(content, id);
     else if (route === 'perfil' && id === 'material') await myMaterialPage(content,context);
     else if (route === 'perfil' && id === 'notificaciones') await pushSettings(content,context);
+    else if (route === 'perfil' && id === 'editar') await editProfile(content,context,updated => {
+      Object.assign(state.member,updated);
+      Object.assign(state.data.member,updated);
+      try { cacheDashboard(state.data); } catch { state.cacheReady = false; }
+    });
     else if (route === 'perfil') profile(content, id);
     else if (route === 'gestion' && id === 'aviso') await composeNotice(content, context);
     else if (route === 'gestion' && id === 'asistencia') attendanceReportPage(content, context);

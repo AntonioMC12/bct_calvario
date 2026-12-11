@@ -1,0 +1,6 @@
+ALTER TABLE members ADD COLUMN profile_given_name TEXT NOT NULL DEFAULT '';
+ALTER TABLE members ADD COLUMN profile_family_name TEXT NOT NULL DEFAULT '';
+ALTER TABLE members ADD COLUMN profile_address TEXT NOT NULL DEFAULT '';
+ALTER TABLE members ADD COLUMN profile_phone TEXT NOT NULL DEFAULT '';
+ALTER TABLE members ADD COLUMN profile_nickname TEXT NOT NULL DEFAULT '';
+ALTER TABLE members ADD COLUMN profile_photo TEXT NOT NULL DEFAULT '';

@@ -16,6 +16,7 @@ import { authenticateWithGoogle } from './google.mjs';
 import { subscribe, unsubscribe } from './push.mjs';
 import { noticeAudience, pollDetail, publishNotice, voteInPoll } from './notices.mjs';
 import { changeScoreAudio, serveScoreAudio } from './score-audio.mjs';
+import { personalProfile, profileBodyLimit, savePersonalProfile } from './profile.mjs';
 
 const pdfLimit = 7_100_000;
 const eventBodyLimit = 500_000;
@@ -50,7 +51,7 @@ function password(value, min) {
 
 async function dashboard(db, member) {
   await sendDueReminders(db);
-  const [notices,events,works,options] = await Promise.all([
+  const [notices,events,works,options,profile] = await Promise.all([
     db.prepare(`
       WITH visible AS (
         SELECT notice_id AS id, read_at, 0 AS sent_only FROM inbox WHERE member_id = ?
@@ -66,8 +67,9 @@ async function dashboard(db, member) {
     eventList(db, member),
     catalog(db, member),
     catalogValues(db),
+    db.prepare('SELECT profile_photo, profile_nickname FROM members WHERE id = ?').get(member.id),
   ]);
-  return { member, events, notices, works, catalogValues:options, updatedAt: now() };
+  return { member:{ ...member, ...profile }, events, notices, works, catalogValues:options, updatedAt: now() };
 }
 
 export function createApi(db, { sendMail, accountClock, google, push, publicSite, background, allowManualRequests = false } = {}) {
@@ -193,6 +195,10 @@ export function createApi(db, { sendMail, accountClock, google, push, publicSite
     }
 
     if (method === 'GET' && pathname === '/api/dashboard') return json(response, 200, await dashboard(db, member));
+    if (pathname === '/api/profile') {
+      if (method === 'GET') return json(response,200,await personalProfile(db,member.id));
+      if (method === 'PUT') return json(response,200,await savePersonalProfile(db,member.id,await inputFor(null,profileBodyLimit)));
+    }
     if (method === 'POST' && pathname === '/api/reports/attendance') {
       return json(response, 200, await attendanceReport(db, await inputFor(attendanceRoles)));
     }

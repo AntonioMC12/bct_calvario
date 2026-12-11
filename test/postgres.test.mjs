@@ -79,7 +79,8 @@ test('importa SQLite con PDF, identidad e historial y deja fuera los accesos tem
     const hash = await hashPassword(password);
     user.run('musician','musico@example.invalid',hash,'Músico','musician',now);
     user.run('admin','admin@example.invalid',hash,'Dirección','director',now);
-    source.prepare("UPDATE members SET reviewed_by = 'admin' WHERE id = 'musician'").run();
+    source.prepare("UPDATE members SET reviewed_by = 'admin', profile_given_name = 'Músico', profile_nickname = ? WHERE id = 'musician'")
+      .run('Apodo ficticio');
     source.prepare("INSERT INTO events(id,title,type,starts,ends,location,town,meeting,description) VALUES ('event','Procesión','Procesión',?,?,'','','','')")
       .run(now,new Date(Date.now() + 3600000).toISOString());
     const itinerary = { trazado:{ type:'LineString',coordinates:[[-4.36,37.55],[-4.359,37.551]] },etapas:[] };
@@ -115,6 +116,7 @@ test('importa SQLite con PDF, identidad e historial y deja fuera los accesos tem
 
     const counts = await importSqlite(db,filename);
     assert.equal(counts.members,2);
+    assert.equal((await db.prepare("SELECT profile_nickname FROM members WHERE id = 'musician'").get()).profile_nickname,'Apodo ficticio');
     assert.equal(counts.files,1);
     assert.equal(counts.intentions,1);
     assert.equal(counts.event_members,1);
