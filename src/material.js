@@ -186,15 +186,19 @@ export async function myMaterialPage(content, ctx) {
     (loan.returned_at ? '<p>Devuelto el ' + displayTime(loan.returned_at) + '</p>' : pill('En préstamo','waiting')) + '</article>').join('');
   content.innerHTML = previous + header('Mi material','Solicita material de la banda y consulta tus préstamos.',
     button('Pedir material','primary','type="button" id="ask-material"')) +
-    '<p class="muted">Cada solicitud es para una unidad. El préstamo se confirma cuando Dirección o Administración la aprueba.</p>' +
+    '<div class="my-material stack"><p class="muted">Cada solicitud es para una unidad. El préstamo se confirma cuando Dirección o Administración la aprueba.</p>' +
     '<section class="stack">' + sectionTitle('Mis solicitudes') + (requests.length ? requests.map(request =>
-      '<article class="card stack"><h3>' + esc(request.item_name) + '</h3><p class="muted">' + displayTime(request.created_at) + '</p>' + pill(requestStatuses[request.status],request.status === 'pending' ? 'waiting' : '') +
-      (request.status === 'pending' ? '<form data-cancel-request="' + esc(request.id) + '">' + errorRegion +
-        button('Cancelar solicitud','secondary') + '</form>' : '') + '</article>').join('') : empty('Todavía no has solicitado material.')) +
+      '<article class="card material-request"><div class="material-request-head"><div class="material-request-title"><span class="tile">' +
+      icon('box') + '</span><div><h3>' + esc(request.item_name) + '</h3><p class="muted">Solicitado el <time datetime="' +
+      esc(request.created_at) + '">' + displayTime(request.created_at) + '</time></p></div></div>' +
+      pill(requestStatuses[request.status],request.status === 'pending' ? 'waiting status-dot' : '') + '</div>' +
+      (request.status === 'pending' ? '<form class="material-request-actions" data-cancel-request="' + esc(request.id) + '">' + errorRegion +
+        button('Cancelar solicitud','secondary','aria-label="Cancelar solicitud de ' + esc(request.item_name) + '"') +
+        '</form>' : '') + '</article>').join('') : empty('Todavía no has solicitado material.')) +
     '</section><section class="stack">' + sectionTitle('Material en préstamo') +
     (current.length ? loanRows(current) : empty('No tienes material prestado.')) + '</section>' +
     (returned.length ? '<section class="stack">' + sectionTitle('Material devuelto') + loanRows(returned) + '</section>' : '') +
-    '<dialog id="material-picker" aria-labelledby="material-picker-title"><div class="stack"><div class="actions">' +
+    '</div><dialog id="material-picker" aria-labelledby="material-picker-title"><div class="stack"><div class="actions">' +
     '<h2 id="material-picker-title">Pedir material</h2>' + button('Cerrar','quiet','type="button" id="close-material-picker"') +
     '</div><p class="muted">Material disponible. Las solicitudes pendientes no reservan unidades.</p><div id="available-material" class="stack"></div></div></dialog>';
   const picker = content.querySelector('#material-picker');

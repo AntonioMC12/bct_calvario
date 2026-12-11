@@ -397,6 +397,16 @@ a.row:hover { background: var(--paper); }
 .poll-result-bar::-moz-progress-bar { background: var(--link); border-radius: 999px; }
 .catalog-tools { display: grid; gap: .8rem; max-width: 520px; }
 .material-view { gap: 1.5rem; }
+.my-material { gap: 1.35rem; }
+.my-material .section-head { margin: 0; }
+.material-request-head { display: flex; flex-wrap: wrap; align-items: flex-start; justify-content: space-between; gap: .6rem .8rem; }
+.material-request-title { display: flex; gap: .65rem; align-items: center; flex: 1 1 10rem; min-width: 0; }
+.material-request-title .tile { display: grid; flex: none; place-items: center; width: 40px; height: 40px;
+  border-radius: 12px; background: var(--soft-red); }
+.material-request-title .icon { width: 19px; height: 19px; }
+.material-request-title .muted { margin-top: .2rem; }
+.material-request-head .pill { max-width: 100%; }
+.material-request-actions { margin-top: .8rem; padding-top: .7rem; border-top: 1px solid var(--line); text-align: end; }
 .material-view > .page-head, .material-view .section-head { margin-bottom: 0; }
 .material-view .section-head { flex-wrap: wrap; }
 .inventory-card { display: grid; grid-template-columns: auto minmax(0,1fr) auto; align-items: center; gap: .65rem .8rem; }
@@ -529,6 +539,12 @@ input:not([type='radio'],[type='checkbox']), select, textarea {
 input[type='file'] { overflow: hidden; }
 textarea { resize: vertical; min-height: 96px; }
 .field-grid { display: grid; grid-template-columns: repeat(auto-fit,minmax(min(100%, 140px),1fr)); gap: .8rem; }
+.event-date-fields { grid-template-columns: repeat(auto-fit, minmax(min(100%, 14rem), 1fr)); }
+.event-date-fields input { display: block; max-width: 100%; min-height: 48px; }
+.event-date-fields input::-webkit-date-and-time-value { text-align: start; min-height: 1.4em; }
+@media (max-width: 575px) {
+  .event-date-fields { grid-template-columns: minmax(0, 1fr); }
+}
 .member-editor { max-inline-size: 46rem; margin-inline: auto; }
 .member-editor > .back { margin-bottom: .35rem; }
 .member-editor > .page-head { margin-bottom: 1.15rem; }
