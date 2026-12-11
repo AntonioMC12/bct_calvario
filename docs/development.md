@@ -4,6 +4,11 @@
 
 - Publicación v75 en GitHub Pages (47c196a) y Supabase. Se verificaron los recursos públicos, la salud de la API y el rechazo de la confirmación de lectura sin sesión.
 
+## 2026-12-11 · Carrusel de instalación en iOS
+
+- La guía de instalación en el navegador de iPhone y iPad muestra las cinco capturas originales con una instrucción por paso. Se puede navegar deslizando, con los botones Anterior y Siguiente o con las flechas del teclado. Se retiraron el vídeo y su configuración. Caché PWA v81.
+- Pasaron `npm run check` y 48 pruebas generales. Chromium y WebKit verificaron los cinco pasos, su ajuste a 320 px y el cierre. Chromium comprobó también el gesto táctil. Pendiente de publicación.
+
 ## 2026-12-11 · Vídeo de instalación en iOS
 
 - En iPhone y iPad, Calvario muestra una guía de instalación al entrar desde un navegador. Incluye un vídeo de 15 segundos con las capturas aportadas y los pasos en texto. Se puede cerrar y aparece una vez por sesión de navegación. El vídeo se carga al reproducirlo. Caché PWA v80.

@@ -11,7 +11,52 @@ const seenKey = 'calvario:install-guide:' + new URL('../',import.meta.url).pathn
 let seen = false;
 let installPrompt;
 
-dialog.addEventListener('close', () => dialog.querySelector('video')?.pause());
+const appleSteps = [
+  'Abre Calvario en Safari y toca el menú de la página.',
+  'Toca <strong>Compartir</strong>.',
+  'Si la opción no aparece, toca <strong>Ver más</strong>.',
+  'Toca <strong>Añadir a pantalla de inicio</strong>.',
+  'Activa <strong>Abrir como app web</strong> si aparece y toca <strong>Añadir</strong>. Después abre Calvario desde su icono.',
+];
+
+function appleGuide() {
+  return '<header class="install-carousel-heading"><h2 id="install-guide-title">Añade Calvario a tu pantalla de inicio</h2>' +
+    button('Cerrar','quiet','autofocus') + '</header>' +
+    '<div class="install-carousel" tabindex="0" role="region" aria-label="Pasos para instalar Calvario">' +
+    appleSteps.map((step,index) => '<figure class="install-slide" aria-label="Paso ' + (index + 1) + ' de ' + appleSteps.length + '">' +
+      '<img src="./public/instalar-calvario-ios-' + (index + 1) + '.jpg" alt="" draggable="false"' +
+      (index ? ' loading="lazy"' : '') + '><figcaption>' + step + '</figcaption></figure>').join('') + '</div>' +
+    '<div class="install-carousel-controls">' + button('Anterior','secondary','type="button" data-prev-step disabled') +
+    '<p role="status" aria-atomic="true" data-step>1 de ' + appleSteps.length + '</p>' +
+    button('Siguiente','primary','type="button" data-next-step') + '</div>';
+}
+
+function bindAppleGuide() {
+  const track = dialog.querySelector('.install-carousel');
+  const prev = dialog.querySelector('[data-prev-step]');
+  const next = dialog.querySelector('[data-next-step]');
+  const status = dialog.querySelector('[data-step]');
+  const last = appleSteps.length - 1;
+  const position = () => Math.min(last,Math.max(0,Math.round(track.scrollLeft / track.clientWidth) || 0));
+  const move = direction => {
+    const target = Math.min(last,Math.max(0,position() + direction));
+    track.scrollTo({ left:target * track.clientWidth });
+  };
+  track.addEventListener('scroll', () => {
+    const index = position();
+    const label = (index + 1) + ' de ' + appleSteps.length;
+    if (status.textContent !== label) status.textContent = label;
+    prev.disabled = index === 0;
+    next.disabled = index === last;
+  },{ passive:true });
+  track.addEventListener('keydown', event => {
+    if (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight') return;
+    event.preventDefault();
+    move(event.key === 'ArrowLeft' ? -1 : 1);
+  });
+  prev.onclick = () => move(-1);
+  next.onclick = () => move(1);
+}
 
 window.addEventListener('beforeinstallprompt', event => {
   if (!mobileDevice || appleMobile || installedApp()) return;
@@ -41,22 +86,19 @@ export function updateInstallGuide(onHome, showApple = onHome) {
   }
   seen = true;
 
-  const steps = appleMobile
-    ? '<li>Abre Calvario en Safari. Toca <strong>Compartir</strong> en la barra o en el menú de la página.</li>' +
-      '<li>Si hace falta, toca <strong>Ver más</strong>. Elige <strong>Añadir a pantalla de inicio</strong>.</li>' +
-      '<li>Activa <strong>Abrir como app web</strong> si aparece y toca <strong>Añadir</strong>.</li>'
-    : '<li>Abre el menú del navegador <strong>(⋮)</strong>.</li>' +
+  if (appleMobile) {
+    dialog.innerHTML = '<form method="dialog">' + appleGuide() + '</form>';
+    bindAppleGuide();
+    dialog.showModal();
+    return;
+  }
+  const steps = '<li>Abre el menú del navegador <strong>(⋮)</strong>.</li>' +
       '<li>Elige <strong>Añadir a pantalla de inicio</strong> o <strong>Instalar aplicación</strong> y confirma la instalación.</li>';
-  const video = appleMobile ? '<video class="install-video" controls playsinline preload="none" ' +
-    'aria-label="Vídeo con los pasos para añadir Calvario a la pantalla de inicio" ' +
-    'poster="./public/instalar-calvario-ios.jpg" src="./public/instalar-calvario-ios.mp4"></video>' : '';
-  const heading = appleMobile ? '<header class="install-video-heading"><h2 id="install-guide-title">Añade Calvario a tu pantalla de inicio</h2>' +
-    button('Cerrar','quiet','autofocus') + '</header>' : '<h2 id="install-guide-title">Instala Calvario</h2>';
-  dialog.innerHTML = '<form method="dialog">' + heading + video +
+  dialog.innerHTML = '<form method="dialog"><h2 id="install-guide-title">Instala Calvario</h2>' +
     '<ol>' + steps + '</ol>' +
     '<p class="muted">Abre Calvario desde su icono. En Inicio podrás activar las notificaciones cuando estén disponibles.</p>' +
-    (appleMobile ? '' : '<div class="actions">' + button('Ahora no','secondary') +
-      button('Instalar','primary','type="button" data-install' + (installPrompt ? '' : ' hidden')) + '</div>') +
+    '<div class="actions">' + button('Ahora no','secondary') +
+      button('Instalar','primary','type="button" data-install' + (installPrompt ? '' : ' hidden')) + '</div>' +
     '</form>';
   dialog.querySelector('[data-install]')?.addEventListener('click', async event => {
     const prompt = installPrompt;

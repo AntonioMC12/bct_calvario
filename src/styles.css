@@ -777,10 +777,21 @@ dialog form { display: grid; gap: 1rem; overflow-wrap: anywhere; }
 dialog form p { white-space: pre-wrap; }
 dialog .actions { justify-content: flex-end; }
 #install-guide ol { display: grid; gap: .55rem; margin: 0; padding-inline-start: 1.25rem; }
-.install-video-heading { display: flex; align-items: flex-start; justify-content: space-between; gap: .7rem; }
-.install-video-heading .button { flex: none; }
-.install-video { display: block; width: auto; height: min(41dvh, 23rem); max-width: 100%; margin-inline: auto;
-  aspect-ratio: 12 / 25; border-radius: 12px; background: #141414; }
+#install-guide:has(.install-carousel) { max-height: calc(100dvh - 1.25rem); }
+.install-carousel-heading { display: flex; align-items: center; justify-content: space-between; gap: .7rem; }
+.install-carousel-heading .button { flex: none; }
+.install-carousel { display: flex; min-width: 0; overflow-x: auto; scroll-snap-type: x mandatory;
+  scroll-behavior: smooth; scrollbar-width: none; overscroll-behavior-x: contain; border-radius: 12px; }
+.install-carousel::-webkit-scrollbar { display: none; }
+.install-slide { display: grid; align-content: start; gap: .55rem; flex: 0 0 100%; min-width: 0; margin: 0; scroll-snap-align: start; }
+.install-slide img { display: block; width: 100%; height: min(53dvh, 31rem); object-fit: contain; background: #171614; }
+.install-slide figcaption { padding: .15rem .25rem .25rem; font-size: .9rem; }
+.install-carousel-controls { display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; gap: .55rem; }
+.install-carousel-controls .button { justify-content: center; padding-inline: .5rem; }
+.install-carousel-controls p { color: var(--stone); font-size: .85rem; font-variant-numeric: tabular-nums; white-space: nowrap; }
+@media (prefers-reduced-motion: reduce) {
+  .install-carousel { scroll-behavior: auto; }
+}
 #feedback { position: fixed; z-index: 10; bottom: calc(5.2rem + var(--safe-bottom)); left: 50%; width: max-content; max-width: calc(100% - 2rem);
   transform: translate(-50%,6px); border-radius: 12px; background: var(--ink); color: var(--paper); pointer-events: none; padding: .65rem .95rem;
   opacity: 0; font-size: .88rem; transition: opacity .2s, transform .2s var(--ease-out); }
