@@ -1,5 +1,7 @@
 # Seguimiento del desarrollo
 
+- Publicación v82 en GitHub Pages (7b32500). Se verificaron la versión pública, la navegación y las cinco imágenes del carrusel.
+
 - Publicación v80 en GitHub Pages (d6db280) y Supabase. Se verificaron la API, los recursos de la guía de instalación y la respuesta parcial del MP4.
 
 - Publicación v75 en GitHub Pages (47c196a) y Supabase. Se verificaron los recursos públicos, la salud de la API y el rechazo de la confirmación de lectura sin sesión.
@@ -7,12 +9,12 @@
 ## 2026-12-11 · Navegación Atrás en la app instalada
 
 - En modo instalado, Atrás cierra el diálogo abierto o sigue el enlace superior de la pantalla. Las pantallas principales vuelven a Inicio. La navegación en una pestaña conserva el historial habitual. Caché PWA v82.
-- Pasaron `npm run check` y 48 pruebas generales. Chromium y WebKit verificaron el regreso a Calendario tras guardar la intención. WebKit también comprobó el recorrido desde Pasar lista. Pendiente de publicación.
+- Pasaron `npm run check` y 48 pruebas generales. Chromium y WebKit verificaron el regreso a Calendario tras guardar la intención. WebKit también comprobó el recorrido desde Pasar lista. Publicado en v82.
 
 ## 2026-12-11 · Carrusel de instalación en iOS
 
 - La guía de instalación en el navegador de iPhone y iPad muestra las cinco capturas originales con una instrucción por paso. Se puede navegar deslizando, con los botones Anterior y Siguiente o con las flechas del teclado. Se retiraron el vídeo y su configuración. Caché PWA v81.
-- Pasaron `npm run check` y 48 pruebas generales. Chromium y WebKit verificaron los cinco pasos, su ajuste a 320 px y el cierre. Chromium comprobó también el gesto táctil. Pendiente de publicación.
+- Pasaron `npm run check` y 48 pruebas generales. Chromium y WebKit verificaron los cinco pasos, su ajuste a 320 px y el cierre. Chromium comprobó también el gesto táctil. Publicado en v82.
 
 ## 2026-12-11 · Vídeo de instalación en iOS
 
