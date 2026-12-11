@@ -1,26 +1,28 @@
 # Seguimiento del desarrollo
 
+- Publicación v80 en GitHub Pages (d6db280) y Supabase. Se verificaron la API, los recursos de la guía de instalación y la respuesta parcial del MP4.
+
 - Publicación v75 en GitHub Pages (47c196a) y Supabase. Se verificaron los recursos públicos, la salud de la API y el rechazo de la confirmación de lectura sin sesión.
 
 ## 2026-12-11 · Vídeo de instalación en iOS
 
 - En iPhone y iPad, Calvario muestra una guía de instalación al entrar desde un navegador. Incluye un vídeo de 15 segundos con las capturas aportadas y los pasos en texto. Se puede cerrar y aparece una vez por sesión de navegación. El vídeo se carga al reproducirlo. Caché PWA v80.
-- Pasaron `npm run check` y 48 pruebas generales. Chromium y WebKit verificaron el aviso en modo navegador de iOS, el cierre y la ausencia del vídeo en modo instalado, Android y escritorio. Chromium comprobó la duración y la lectura por rangos. Pendiente de publicación.
+- Pasaron `npm run check` y 48 pruebas generales. Chromium y WebKit verificaron el aviso en modo navegador de iOS, el cierre y la ausencia del vídeo en modo instalado, Android y escritorio. Chromium comprobó la duración y la lectura por rangos. Publicado en v80.
 
 ## 2026-12-11 · Resumen de asistencia por instrumento y voz
 
 - En Asistentes, el resumen desplegable muestra una tarjeta por instrumento y voz. La intención y la presencia real tienen tres recuentos con etiquetas visibles. Las tarjetas se apilan en móvil y se distribuyen en columnas cuando cabe. Caché PWA v79.
-- Pasaron `npm run check` y 48 pruebas generales. Chromium y WebKit verificaron el ajuste entre 320 y 900 px y los recuentos frente a los datos del listado. Pendiente de publicación.
+- Pasaron `npm run check` y 48 pruebas generales. Chromium y WebKit verificaron el ajuste entre 320 y 900 px y los recuentos frente a los datos del listado. Publicado en v80.
 
 ## 2026-12-11 · Plazo de asistencia y permisos de compartir
 
 - Los convocados pueden responder y cambiar su intención hasta la medianoche que cierra el día de inicio en Madrid. En Inicio aparecen las convocatorias de hoy que ya han comenzado. La lista de presencia se abre al comenzar el evento. Compartir por WhatsApp solo se muestra a Dirección General. Caché PWA v78.
-- Pasaron `npm run check`, 48 pruebas generales y 40 en PostgreSQL. Chromium verificó la respuesta desde Inicio tras la hora de comienzo, el acceso a la lista y la visibilidad de WhatsApp para Dirección General y músicos. Pendiente de publicación.
+- Pasaron `npm run check`, 48 pruebas generales y 40 en PostgreSQL. Chromium verificó la respuesta desde Inicio tras la hora de comienzo, el acceso a la lista y la visibilidad de WhatsApp para Dirección General y músicos. Publicado en v80.
 
 ## 2026-12-11 · Resumen de convocatoria por WhatsApp
 
 - Compartir por WhatsApp prepara el título, la fecha, el horario, la ubicación, el punto de encuentro y la descripción. El mensaje ya no añade un enlace a Calvario. Caché PWA v77.
-- Pasaron `npm run check` y 48 pruebas generales. Chromium verificó el texto generado desde una convocatoria de prueba. Pendiente de publicación.
+- Pasaron `npm run check` y 48 pruebas generales. Chromium verificó el texto generado desde una convocatoria de prueba. Publicado en v80.
 
 ## 2026-12-11 · Cierre del visor y actualización de los avisos push
 
