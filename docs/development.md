@@ -4,6 +4,7 @@
 
 - La ficha, los permisos y la baja tienen secciones propias. En pantallas estrechas los selectores musicales ocupan el ancho disponible. El selector de rol comunica los permisos asociados y la baja mantiene su confirmación.
 - Caché PWA v69. Pasaron `npm run check`, 49 pruebas generales y 41 con PostgreSQL. Se confirmó que el piloto ya tenía el esquema 17.
+- En Chromium se comprobó la ficha desde Directorio a 320, 390 y 768 px, el orden de tabulación, la cancelación de la baja y el guardado. Se desplegó la API en Supabase y GitHub Pages publicó la versión v69 (`6b06688`). Se verificaron la respuesta de salud de la API y los recursos servidos por Pages.
 
 ## 2026-12-11 · Tarjetas de Repertorio
 
