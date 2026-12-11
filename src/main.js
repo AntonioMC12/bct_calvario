@@ -334,6 +334,12 @@ function noticeEventPreview(notice,events) {
 }
 const accessRequestsHref = '#/gestion/solicitudes';
 const accessRequestsCard = '.management-group a[href="' + accessRequestsHref + '"]';
+const requestIndicators = [
+  { selector:accessRequestsCard, endpoint:'/management/request-count', key:'pendingAccessRequests',
+    fallback:'Revisar nuevas incorporaciones' },
+  { selector:'.management-group a[href="#/gestion/material"]', endpoint:'/material/request-count', key:'pendingMaterialRequests',
+    fallback:'Inventario, préstamos y devoluciones' },
+];
 
 function bindNotices(content, id) {
   const data = state.data;
@@ -467,26 +473,33 @@ function updateNoticeCount() {
 }
 
 function showRequestCount() {
-  const card = shell.querySelector(accessRequestsCard);
-  if (!card) return;
-  const count = state.data.pendingAccessRequests ?? 0;
-  card.toggleAttribute('data-pending',count > 0);
-  const summary = card.querySelector('.muted');
-  summary.setAttribute('aria-live','polite');
-  const label = count === 1 ? '1 solicitud pendiente' : count ? count + ' solicitudes pendientes' : 'Revisar nuevas incorporaciones';
-  if (summary.textContent !== label) summary.textContent = label;
+  for (const { selector, key, fallback } of requestIndicators) {
+    const card = shell.querySelector(selector);
+    if (!card) continue;
+    const count = state.data[key] ?? 0;
+    card.toggleAttribute('data-pending',count > 0);
+    const summary = card.querySelector('.muted');
+    summary.setAttribute('aria-live','polite');
+    const label = count === 1 ? '1 solicitud pendiente' : count ? count + ' solicitudes pendientes' : fallback;
+    if (summary.textContent !== label) summary.textContent = label;
+  }
 }
 
-let checkingRequests;
+const checkingRequests = new Map();
 function refreshRequestCount() {
   const data = state.data;
-  if (checkingRequests || document.hidden || !navigator.onLine || state.offline ||
-      !shell.querySelector(accessRequestsCard)) return;
-  checkingRequests = api('/management/request-count').then(({ pending }) => {
-    if (state.data !== data) return;
-    data.pendingAccessRequests = pending;
-    showRequestCount();
-  }).catch(() => {}).finally(() => { checkingRequests = undefined; });
+  if (!data || document.hidden || !navigator.onLine || state.offline) return;
+  for (const { selector, endpoint, key } of requestIndicators) {
+    if (checkingRequests.get(key) === data || !shell.querySelector(selector)) continue;
+    checkingRequests.set(key,data);
+    api(endpoint).then(({ pending }) => {
+      if (state.data !== data) return;
+      data[key] = pending;
+      showRequestCount();
+    }).catch(() => {}).finally(() => {
+      if (checkingRequests.get(key) === data) checkingRequests.delete(key);
+    });
+  }
 }
 
 async function render() {

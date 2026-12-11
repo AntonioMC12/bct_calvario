@@ -1,5 +1,11 @@
 # Seguimiento del desarrollo
 
+## 2026-12-11 · Solicitudes de material y formulario de eventos
+
+- La tarjeta de solicitud agrupa el material, la fecha y el estado. La cancelación aparece al pie. Material se resalta en Herramientas de gestión con el total pendiente y se actualiza al entrar, al volver a mostrar la pestaña y cada 30 segundos mientras la pantalla está visible.
+- Los campos de fecha usan una columna en móviles y se emparejan cuando hay espacio suficiente. Los minutos de antelación solicitan teclado numérico y conservan la validación del intervalo. Caché PWA v70.
+- Pasaron `npm run check`, 49 pruebas generales y 41 con PostgreSQL. Chromium y WebKit verificaron las fechas a 320, 375 y 768 px, el atributo del teclado y el indicador antes y después de cancelar una solicitud. Pendiente de publicación.
+
 ## 2026-12-11 · Edición de miembros
 
 - La ficha, los permisos y la baja tienen secciones propias. En pantallas estrechas los selectores musicales ocupan el ancho disponible. El selector de rol comunica los permisos asociados y la baja mantiene su confirmación.

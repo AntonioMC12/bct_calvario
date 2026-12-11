@@ -280,6 +280,11 @@ export function createApi(db, { sendMail, accountClock, google, push, publicSite
       await inputFor(action === 'cancel' ? null : materialRoles);
       return json(response,200,await resolveMaterialRequest(db,member,id,action));
     }
+    if (method === 'GET' && pathname === '/api/material/request-count') {
+      requireThat(canManageMaterial(member.role), 403, 'Tu perfil no puede consultar el material.');
+      const { pending } = await db.prepare("SELECT COUNT(*) AS pending FROM material_requests WHERE status = 'pending'").get();
+      return json(response,200,{ pending:Number(pending) });
+    }
     if (pathname === '/api/material') {
       if (method === 'GET') {
         requireThat(canManageMaterial(member.role), 403, 'Tu perfil no puede consultar el material.');

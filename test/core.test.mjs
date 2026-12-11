@@ -810,6 +810,7 @@ test('las solicitudes eligen instrumento y su voz del catálogo de la banda', as
 
 test('los músicos solicitan material disponible y gestión aprueba préstamos sin duplicarlos', async () => {
   const inventory = '/material';
+  const count = inventory + '/request-count';
   const input = { name:'Bombardino ficticio',code:'SOL-01',category:'Instrumentos',condition:'usable',notes:'Nota interna ficticia' };
   assert.equal((await musician(inventory,'POST',input)).status,403);
   const created = await admin(inventory,'POST',input);
@@ -819,17 +820,23 @@ test('los músicos solicitan material disponible y gestión aprueba préstamos s
   const personal = '/my-material';
   assert.equal((await client()(personal)).status,401);
   assert.equal((await musician(inventory)).status,403);
+  assert.equal((await client()(count)).status,401);
+  assert.equal((await musician(count)).status,403);
+  const baseline = (await director(count)).data.pending;
+  assert.equal(typeof baseline,'number');
   let view = (await musician(personal)).data;
   assert.ok(view.items.some(item => item.id === itemId));
   assert.ok(view.items.every(item => !('notes' in item)));
   const first = await musician(requests,'POST',{ itemId,memberId:ids.admin });
   assert.equal(first.status,201);
+  assert.deepEqual((await admin(count)).data,{ pending:baseline + 1 });
   assert.equal((await musician(requests,'POST',{ itemId })).status,409);
   assert.equal((await admin(requests + '/' + first.data.id + '/cancel','POST',{})).status,404);
   assert.equal((await musician(requests + '/' + first.data.id + '/approve','POST',{})).status,403);
   assert.ok(!(await admin(personal)).data.requests.some(request => request.id === first.data.id));
   assert.ok((await director(inventory)).data.requests.some(request => request.id === first.data.id && request.member_id === ids.musician));
   assert.equal((await musician(requests + '/' + first.data.id + '/cancel','POST',{})).status,200);
+  assert.deepEqual((await director(count)).data,{ pending:baseline });
   assert.equal((await director(requests + '/' + first.data.id + '/approve','POST',{})).status,409);
   const own = await musician(requests,'POST',{ itemId });
   const competitor = await admin(requests,'POST',{ itemId });

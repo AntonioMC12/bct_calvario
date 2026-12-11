@@ -350,7 +350,7 @@ export async function eventEditor(content, ctx, id) {
     '<label class="choice event-roll-call"><input type="checkbox" name="roll_call"' +
     ((creating || event.roll_call) ? ' checked' : '') + '><span><strong>Pasar lista</strong>' +
     '<span class="muted">Permite registrar la presencia de los convocados al comenzar el evento.</span></span></label>' +
-    '<div class="field-grid">' +
+    '<div class="field-grid event-date-fields">' +
     field('starts','Inicio','required type="datetime-local"',event.starts && localMinute(event.starts)) +
     field('ends','Fin aproximado','required type="datetime-local"',event.ends && localMinute(event.ends)) + '</div>' +
     '<div class="field-grid">' + field('location','Lugar','maxlength="200"',event.location) +
@@ -361,7 +361,7 @@ export async function eventEditor(content, ctx, id) {
     repertoireFields(works,repertoire) +
     '<label class="choice"><input type="checkbox" name="reminder"' + (event.reminder_minutes != null ? ' checked' : '') +
     '><span>Enviar recordatorio en Avisos</span></label>' +
-    '<div id="reminder-minutes">' + field('minutes','Minutos de antelación','type="number" min="1" max="10080" required',event.reminder_minutes ?? 120) +
+    '<div id="reminder-minutes">' + field('minutes','Minutos de antelación','type="number" inputmode="numeric" min="1" max="10080" required',event.reminder_minutes ?? 120) +
     '</div>' + errorRegion + button('Guardar evento') + '</form><div class="stack">' +
     (creating ? '<section class="card"><h2>Documentos</h2><p class="muted">Guarda el evento para adjuntar documentos en PDF.</p></section>' :
       '<section class="card stack"><h2>Documentos</h2>' +
