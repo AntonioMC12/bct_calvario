@@ -26,6 +26,9 @@ const state = { member:null, data:null, pending:{}, saved:new Set(), offline:fal
 let rendering = 0;
 let lastPage;
 let toastTimer;
+let currentRoute = location.hash || '#/inicio';
+const navigationScreen = { calvarioNavigation:'screen' };
+const navigationBack = { calvarioNavigation:'back' };
 
 export async function api(path, method = 'GET', data, timeout = 12000) {
   let response;
@@ -57,7 +60,10 @@ export async function api(path, method = 'GET', data, timeout = 12000) {
 
 function go(href) {
   if (location.hash === href) render();
-  else location.hash = href;
+  else if (installedApp()) {
+    history.replaceState(navigationScreen,'',href);
+    routeChanged();
+  } else location.hash = href;
 }
 
 function toast(message) {
@@ -543,6 +549,7 @@ function refreshRequestCount() {
 async function render({ loadingNotice = false } = {}) {
   stopRecording();
   const token = ++rendering;
+  currentRoute = location.hash || '#/inicio';
   const [rawRoute, id, action] = location.hash.replace(/^#\/?/,'').split('/');
   const route = rawRoute || 'inicio';
   if (mailRoutes.includes(route) || state.member?.status !== 'active' || !state.data) {
@@ -617,7 +624,7 @@ async function render({ loadingNotice = false } = {}) {
 }
 
 const inNotices = () => /^#\/?avisos(?:\/|$)/.test(location.hash);
-window.addEventListener('hashchange', () => {
+function routeChanged() {
   window.scrollTo(0,0);
   if (inNotices() && state.member?.status === 'active' && navigator.onLine) {
     const id = location.hash.replace(/^#\/?/,'').split('/')[1];
@@ -628,6 +635,37 @@ window.addEventListener('hashchange', () => {
     }
   }
   render();
+}
+
+function installBackEntry() {
+  if (history.state?.calvarioNavigation === 'screen') return;
+  // La ventana instalada conserva una entrada para Atrás y reemplaza la pantalla activa al navegar.
+  history.replaceState(navigationBack,'',location.href);
+  history.pushState(navigationScreen,'',location.href);
+}
+
+window.addEventListener('hashchange', () => {
+  if (installedApp()) {
+    if (history.state?.calvarioNavigation === 'screen') return;
+    installBackEntry();
+  }
+  routeChanged();
+});
+window.addEventListener('popstate', event => {
+  if (!installedApp() || event.state?.calvarioNavigation !== 'back') return;
+  const modal = document.querySelector('dialog[open]');
+  const parent = shell.querySelector('#view a.back[href^="#/"]')?.getAttribute('href') || '#/inicio';
+  history.pushState(navigationScreen,'',modal ? currentRoute : parent);
+  if (modal) modal.close('');
+  else routeChanged();
+});
+shell.addEventListener('click', event => {
+  if (!installedApp() || event.defaultPrevented || event.button !== 0 ||
+      event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+  const link = event.target.closest?.('a[href^="#/"]:not([target]):not([download])');
+  if (!link) return;
+  event.preventDefault();
+  go(link.getAttribute('href'));
 });
 window.addEventListener('online', bootstrap);
 window.addEventListener('offline', () => {
@@ -654,6 +692,10 @@ if (hosted) shell.addEventListener('click',event => {
   openPrivateLink(link).catch(error => toast(error.message));
 });
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('./sw.js').catch(() => {});
+if (installedApp()) {
+  history.scrollRestoration = 'manual';
+  installBackEntry();
+}
 shell.innerHTML = '<main class="loading" role="status">Cargando Calvario…</main>';
 if (inNotices()) shell.innerHTML = '<main><p class="card muted" role="status">Cargando avisos…</p></main>';
 await bootstrap();
