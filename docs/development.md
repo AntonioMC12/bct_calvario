@@ -1,32 +1,34 @@
 # Seguimiento del desarrollo
 
+- Publicación v75 en GitHub Pages (47c196a) y Supabase. Se verificaron los recursos públicos, la salud de la API y el rechazo de la confirmación de lectura sin sesión.
+
 ## 2026-12-11 · Acciones de partitura y convocatorias por WhatsApp
 
 - RF25–RF32. Se retiraron el conversor de PDF a audio, su cola de trabajo activa, las rutas de API, los controles y la configuración. Las migraciones históricas se conservan para respetar el historial de esquema y los datos existentes. Las grabaciones subidas a cada obra siguen disponibles.
 - El desplegable agrupa Ver, Descargar y Guardar sin conexión, con Subir nueva versión como acción secundaria. La convocatoria prepara un mensaje de WhatsApp con el título, la fecha, el lugar y el enlace directo. iOS gestiona la apertura del enlace externo. Caché PWA v75.
-- Pasaron `npm run check`, 48 pruebas generales y 40 con PostgreSQL. Chromium y WebKit verificaron el desplegable a 320 px, la apertura del PDF y el enlace preparado para WhatsApp. Pendiente de publicación.
+- Pasaron `npm run check`, 48 pruebas generales y 40 con PostgreSQL. Chromium y WebKit verificaron el desplegable a 320 px, la apertura del PDF y el enlace preparado para WhatsApp. Publicado en v75.
 
 ## 2026-12-11 · Controles del visor de partituras
 
 - En móvil, la barra inferior agrupa paginación, zoom, pantalla completa y descarga. Respeta las áreas seguras del dispositivo, usa botones de al menos 44 × 44 px y deja la partitura en una zona de desplazamiento independiente. El modo de pantalla completa permite ocultar la barra. Caché PWA v74.
-- Pasaron `npm run check` y 49 pruebas generales. Chromium y WebKit verificaron el visor desde Repertorio entre 320 y 900 px, el zoom, la pantalla completa y la visibilidad de los controles. Pendiente de publicación.
+- Pasaron `npm run check` y 49 pruebas generales. Chromium y WebKit verificaron el visor desde Repertorio entre 320 y 900 px, el zoom, la pantalla completa y la visibilidad de los controles. Publicado en v75.
 
 ## 2026-12-11 · Intención de asistencia y lectura de convocatorias
 
 - Inicio muestra «Cambiar intención» tras responder al ensayo y recupera las dos opciones al pulsarlo. El detalle de la convocatoria adapta el texto del enlace según la intención actual.
 - Los avisos disponibles se abren desde los datos de sesión. Si el aviso aún no está disponible, se muestra un estado de carga. Abrir la convocatoria con conexión o guardar una respuesta personal confirma los avisos de ese evento en el buzón del miembro. El guardado diferido confirma la lectura al sincronizarse. Caché PWA v73.
-- Pasaron `npm run check`, 49 pruebas generales y 41 con PostgreSQL. Chromium verificó el cambio de intención, la lectura al responder y los estados de carga de Avisos. Pendiente de publicación.
+- Pasaron `npm run check`, 49 pruebas generales y 41 con PostgreSQL. Chromium verificó el cambio de intención, la lectura al responder y los estados de carga de Avisos. Publicado en v75.
 
 ## 2026-12-11 · Textos de las notificaciones push
 
 - Los recordatorios de eventos muestran el título y los minutos que quedan al enviar el push. Los ensayos tienen un encabezado propio. Las convocatorias nuevas, los cambios de horario, las cancelaciones y las encuestas tienen textos específicos.
 - Las solicitudes de material generan un aviso y un push para las cuentas activas con permisos de gestión de material. El push abre la cola de Material. La pantalla bloqueada muestra un texto genérico sin identificar al solicitante. Caché PWA v72.
-- Pasaron `npm run check`, 49 pruebas generales y 41 con PostgreSQL. Se verificaron la clasificación y los destinatarios mediante la API y un proveedor push simulado. Se comprobaron los textos y destinos del service worker en una ejecución simulada. Pendiente de publicación.
+- Pasaron `npm run check`, 49 pruebas generales y 41 con PostgreSQL. Se verificaron la clasificación y los destinatarios mediante la API y un proveedor push simulado. Se comprobaron los textos y destinos del service worker en una ejecución simulada. Publicado en v75.
 
 ## 2026-12-11 · Push al crear una convocatoria
 
 - El aviso de alta del evento genera un push «Nueva convocatoria» en los dispositivos suscritos de los convocados. Se envía a través de la cola existente, con un texto genérico y acceso al aviso al tocarlo. Es independiente del recordatorio previo. Caché PWA v71.
-- Pasaron `npm run check`, 49 pruebas generales y 41 con PostgreSQL. Se comprobó desde el alta por API que el trabajador entrega un único push a la persona convocada y excluye al dispositivo no convocado. Pendiente de publicación.
+- Pasaron `npm run check`, 49 pruebas generales y 41 con PostgreSQL. Se comprobó desde el alta por API que el trabajador entrega un único push a la persona convocada y excluye al dispositivo no convocado. Publicado en v75.
 
 ## 2026-12-11 · Solicitudes de material y formulario de eventos
 
