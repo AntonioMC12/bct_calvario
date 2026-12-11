@@ -3,7 +3,7 @@
 ## 2026-12-11 · Etiquetas equivalentes de las partituras
 
 - RF25–RF32. El repertorio, las descargas y el acceso sin conexión reconocen variantes de una voz dentro del mismo instrumento, como `1°`, `Voz 1` y `Primera`, o `Trompeta 1ª A` y `Primera A`. Se conservan las diferencias de parte como A, B y Acordes y la asignación de los PDF con la voz en blanco. Caché PWA v66.
-- En el piloto se encontraron dos PDF vigentes de Bombardino etiquetados con ordinales y 25 con la voz en blanco. También hay un PDF de Corneta con la etiqueta Trompeta 2ª pendiente de revisar. Las pruebas de permisos cubren el catálogo, los enlaces directos y el ZIP. Chromium y WebKit verificaron el atril ficticio de Trompeta y la distinción entre las partes A y B. Queda pendiente publicar la corrección.
+- En el piloto se encontraron dos PDF vigentes de Bombardino etiquetados con ordinales y 25 con la voz en blanco. También hay un PDF de Corneta con la etiqueta Trompeta 2ª pendiente de revisar. Las pruebas de permisos cubren el catálogo, los enlaces directos y el ZIP. Chromium y WebKit verificaron el atril ficticio de Trompeta y la distinción entre las partes A y B. Corrección publicada en Supabase y GitHub Pages (`bdbd6a3`). Se verificaron la API y la caché v66 servida por la web pública.
 
 ## 2026-12-11 · Avisos de nuevas solicitudes de acceso
 
