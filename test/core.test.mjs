@@ -10,6 +10,7 @@ import { sendDueReminders } from '../server/events.mjs';
 import { claimScoreAudio, finishScoreAudio, scoreAudioLeaseMs } from '../server/score-audio.mjs';
 import { processScoreAudio } from '../scripts/score-audio-worker.mjs';
 import { unzipSync } from 'fflate';
+import { samePart } from '../src/parts.js';
 
 const { db,close } = await testStore();
 const mailbox = [];
@@ -510,6 +511,23 @@ test('dirección crea obras y carga partituras que siguen privadas hasta su vali
   assert.equal((await musician(pdf)).type,'application/pdf');
 });
 
+test('las variantes de las voces solo coinciden dentro del mismo instrumento y parte', () => {
+  const member = (instrument,voice,secondary_voice = '') => ({ instrument,voice,secondary_voice });
+  const score = (instrument,voice) => ({ instrument,voice });
+  assert.ok(samePart(score('Bombardino','1°'),member('Bombardino','Primera')));
+  assert.ok(samePart(score('Bombardino','2.º'),member('Bombardino','Voz 1','Segunda voz')));
+  assert.ok(samePart(score('Trompeta','Trompeta 1ª A'),member('Trompeta','Primera A')));
+  assert.ok(samePart(score('Trompeta','1ªB'),member('Trompeta','Parte 1 - B')));
+  assert.ok(samePart(score('Corneta','Corneta 2ª Acordes'),member('Corneta','Segunda acordes')));
+  assert.ok(samePart(score('Trombón','Trombón de Pistones'),member('Trombon','Pistones')));
+  assert.ok(!samePart(score('Trompeta','Trompeta 1ª A'),member('Trompeta','Primera B')));
+  assert.ok(!samePart(score('Trompeta','Trompeta 1ª A'),member('Trompeta','Primera')));
+  assert.ok(!samePart(score('Corneta','Corneta 2ª Acordes'),member('Corneta','Segunda')));
+  assert.ok(!samePart(score('Corneta','Trompeta 2ª'),member('Corneta','Segunda')));
+  assert.ok(!samePart(score('Tuba','Primera'),member('Bombardino','1')));
+  assert.ok(!samePart(score('Bombardino',''),member('Bombardino','1','2')));
+});
+
 test('el ZIP y los enlaces directos aplican instrumento, voz y versión vigente', async () => {
   const book = await director('/works','POST',{ title:'Partes de ensayo',authors:'Prueba',genre:'Marcha' });
   const other = await director('/works','POST',{ title:'Otra obra',authors:'Prueba',genre:'Marcha' });
@@ -583,6 +601,23 @@ test('el ZIP y los enlaces directos aplican instrumento, voz y versión vigente'
   assert.equal((await musician('/dashboard')).data.member.secondary_voice,'Segunda');
   assert.equal((await director(member,'PUT',{ ...profile,secondary_voice:'' })).status,200);
   assert.equal((await musician('/files/' + otherVoice)).status,404);
+
+  const first = await publish(book.data.id,'bombardino-primera.pdf','Bombardino','1°');
+  const second = await publish(book.data.id,'bombardino-segunda.pdf','Bombardino','2º');
+  const third = await publish(book.data.id,'bombardino-tercera.pdf','Bombardino','3.ª');
+  const noVoice = await publish(book.data.id,'bombardino-sin-voz.pdf','Bombardino','');
+  try {
+    assert.equal((await director(member,'PUT',{ ...profile,instrument:'Bombardino',voice:'Voz 1',secondary_voice:'Segunda' })).status,200);
+    assert.deepEqual(new Set((await lookup()).map(file => file.id)),new Set([first,second]));
+    for (const id of [first,second]) assert.equal((await musician('/files/' + id)).status,200);
+    for (const id of [third,noVoice]) assert.equal((await musician('/files/' + id)).status,404);
+    const parts = await musician('/scores/export','POST',{ ids:[first,second] });
+    assert.equal(parts.status,200);
+    assert.equal(Object.keys(unzipSync(parts.data)).length,2);
+    assert.equal((await musician('/scores/export','POST',{ ids:[first,noVoice] })).status,404);
+  } finally {
+    await director(member,'PUT',{ ...profile,secondary_voice:'' });
+  }
 });
 
 test('graba audio privado y YouTube en obras y enlaza un repertorio a la convocatoria', async () => {
