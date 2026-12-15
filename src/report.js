@@ -21,11 +21,11 @@ function csvCell(value) {
 }
 
 function exportReport({ rows, from, to }) {
-  const records = [['Evento','Fecha (Madrid)','Tipo','Instrumento','Voz','Componentes con registro',...columns.map(([,label]) => label)]];
+  const records = [['Evento','Fecha (Madrid)','Tipo','Instrumento','Voz','Componentes con intención o presencia',...columns.map(([,label]) => label),'Estado de la lista']];
   for (const item of rows) {
     const values = totals([item]);
     records.push([item.title, displayTime(item.starts), item.type, item.instrument, item.voice, values.recorded,
-      ...columns.map(([key]) => values[key])]);
+      ...columns.map(([key]) => values.recorded ? values[key] : ''), values.recorded ? 'Con registros' : 'Sin datos de lista']);
   }
   const csv = records.map(record => record.map(csvCell).join(';')).join('\r\n');
   const url = URL.createObjectURL(new Blob(['\uFEFF',csv],{ type:'text/csv;charset=utf-8' }));
@@ -85,15 +85,17 @@ export function attendanceReportPage(content, ctx) {
     target.innerHTML = '<section class="card stack">' + sectionTitle('Resumen del periodo','', 'chart') +
       '<p class="muted">' + esc(report.from + ' a ' + report.to + (report.type ? ' · ' + report.type : '')) + '</p>' +
       '<dl class="metrics">' + facts.map(([label,value]) => '<div><dt>' + label + '</dt><dd>' + value + '</dd></div>').join('') + '</dl>' +
-      '<p class="muted">Se cruzan los componentes con alguna intención o presencia registrada. El porcentaje usa solo presencias comprobadas.</p>' +
+      '<p class="muted">Solo se cuentan componentes con intención o presencia registrada. «Sin registrar» indica que falta comprobar su presencia. El porcentaje usa solo presencias comprobadas.</p>' +
       '<div class="actions report-export">' + button('Exportar CSV','secondary','type="button" id="report-csv"') +
       button('Imprimir o guardar PDF','secondary','type="button" id="report-print"') + '</div></section>' +
       '<section class="card stack">' + sectionTitle('Por instrumento y voz') + breakdown(groups) + '</section>' +
       '<section>' + sectionTitle('Eventos incluidos') + '<div class="row-list">' + [...events].map(([id,items]) => {
         const { title, starts } = items[0];
         const t = totals(items);
-        return row(title, displayTime(starts) + ' · ' + t.present + ' presentes · ' + t.absent + ' no presentes · ' +
-          t.unrecorded + ' sin registrar', '#/calendario/' + id + '/asistentes','calendario');
+        const summary = t.recorded ? t.recorded + ' con registro · ' + t.present + (t.present === 1 ? ' presente' : ' presentes') +
+          ' · ' + t.absent + (t.absent === 1 ? ' no presente' : ' no presentes') + ' · ' + t.unrecorded + ' sin registrar' :
+          'Sin datos de lista';
+        return row(title, displayTime(starts) + ' · ' + summary, '#/calendario/' + id + '/asistentes','calendario');
       }).join('') + '</div></section>';
     target.querySelector('#report-csv').onclick = () => exportReport(report);
     target.querySelector('#report-print').onclick = () => window.print();

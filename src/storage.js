@@ -33,7 +33,7 @@ export function getLocal() {
   };
 }
 
-function offlineWorks(works, member) {
+export function offlineWorks(works, member) {
   return works.map(work => ({ ...work, scores:work.scores.filter(file =>
     file.approved && !file.archived && (canManageRepertoire(member.role) || samePart(file,member))) }))
     .filter(work => work.scores.length || work.audio_name || work.youtube);
@@ -173,8 +173,12 @@ function exportFile(url,name) {
 
 export async function clearPrivate() {
   globalThis.dispatchEvent?.(new Event('calvario:private-cleared'));
-  for (const key of Object.keys(localStorage)) {
-    if (key.startsWith(prefix)) localStorage.removeItem(key);
+  try {
+    for (const key of Object.keys(localStorage)) {
+      if (key.startsWith(prefix)) localStorage.removeItem(key);
+    }
+  } catch (error) {
+    if (error.name !== 'SecurityError') throw error;
   }
   if (globalThis.caches) {
     for (const key of await caches.keys()) {

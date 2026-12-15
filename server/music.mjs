@@ -20,7 +20,8 @@ const scoreAllowed = (file, member) => canManageRepertoire(member.role) || (curr
 export async function catalog(db, member) {
   const management = canManageRepertoire(member.role);
   const scores = await db.prepare(`
-    SELECT f.id, f.work_id, f.name, f.instrument, f.voice, f.approved, f.replaces_id, length(f.content) AS bytes, ${archived}
+    SELECT f.id, f.work_id, f.name, f.instrument, f.voice, f.catalog_instrument_id, f.catalog_voice_id,
+      f.approved, f.replaces_id, length(f.content) AS bytes, ${archived}
     FROM files f
     WHERE f.work_id IS NOT NULL AND (f.approved = 1 OR ? = 1)
     ORDER BY f.instrument, f.voice, f.name, f.id
@@ -147,12 +148,15 @@ async function* zipScores(db, member, files) {
     else chunks.push(chunk);
   });
   const read = db.prepare(`SELECT f.*, ${archived}, m.role, m.instrument AS member_instrument, m.voice AS member_voice,
-    m.secondary_voice
+    m.secondary_voice, m.catalog_instrument_id AS member_instrument_id, m.catalog_voice_id AS member_voice_id,
+    m.catalog_secondary_voice_id AS member_secondary_voice_id
     FROM files f JOIN members m ON m.id = ? AND m.status = 'active' WHERE f.id = ?`);
   for (const [index,selected] of files.entries()) {
     const file = await read.get(member.id,selected.id);
     if (!file || !currentScore(file) || !scoreAllowed(file,{
       role:file.role,instrument:file.member_instrument,voice:file.member_voice,secondary_voice:file.secondary_voice,
+      catalog_instrument_id:file.member_instrument_id,catalog_voice_id:file.member_voice_id,
+      catalog_secondary_voice_id:file.member_secondary_voice_id,
     })) {
       throw new Error('Las partituras disponibles cambiaron durante la descarga.');
     }

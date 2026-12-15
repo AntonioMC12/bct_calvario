@@ -346,7 +346,7 @@ export function createApi(db, { sendMail, accountClock, google, push, publicSite
         const input = await inputFor(related ? managementRoles : null);
         return json(response, 200, await saveIntention(db, member, id, related ?? member.id, input));
       }
-      if (action === 'presence' && method === 'PUT') return json(response, 200, await savePresence(db, member, id, await inputFor(attendanceRoles, 100000)));
+      if (action === 'presence' && method === 'PUT') return json(response, 200, await savePresence(db, member, id, await inputFor(attendanceRoles, 150000)));
       if (action === 'attachments' && method === 'POST') {
         return json(response, 201, await uploadPdf(db, member, await inputFor(eventRoles, pdfLimit), { eventId: id }));
       }

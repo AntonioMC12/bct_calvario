@@ -1,5 +1,23 @@
 # Seguimiento del desarrollo
 
+## 2026-12-15 · Fases 1–3 de la auditoría · v84 local
+
+- RF01, RF04, RF11, RF13, RF22, CP05 y CP11. La revisión de presencia usa la fecha de modificación por componente y revierte cambios conflictivos. Los editores conservan su estado al reconectar en la misma sesión y los adjuntos se actualizan por separado. Al salir se reinician los filtros. Alta accesible con texto ampliado.
+- RF24, RF34 y CP10. Revisión de cambios locales, recuentos en singular, superficies de 44 px y aclaración del informe y CSV. Se mantienen los títulos y minutos en los recordatorios.
+- RF29–32, RF38–40, CP07, CP09 y RNF06. Referencias de catálogo con compatibilidad de texto y pruebas de equivalencia de archivos. Medición sintética y actualización del controlador en dos pestañas. Sin nuevas dependencias de aplicación ni cambios de esquema.
+- Pasó `npm run test:audit` con 52 pruebas generales, 42 PostgreSQL, Chrome y rendimiento. Se repitieron los flujos ampliados. Ver [resultados y condiciones de ejecución](auditoria/RESULTADOS.md). Pendientes pruebas físicas y de recuperación. No publicado.
+
+## 2026-12-15 · Auditoría integral de producto y técnica
+
+- [Informe](auditoria/INFORME.md), [evidencias locales](auditoria/EVIDENCIAS.md) y [20 entradas priorizadas](auditoria/BACKLOG.md). Se reprodujeron conflictos de presencia (RF22), pérdida de borradores (RF11 y RF13), filtros entre cuentas (CP11) y recorte del alta con texto grande (RNF05).
+- Pasaron sintaxis, 49 pruebas generales y 40 de PostgreSQL. Se comprobó PDF y respuesta sin conexión en cuatro tamaños (CP09) y conservación de la intención en conflicto (CP10). Pendientes las correcciones, aceptación física y restauración representativa. Solo documentación en este ciclo.
+
+## 2026-12-15 · Auditoría local de acceso y navegación
+
+- RF01–06, RF41, DP02, CP01. El cliente alojado admite una sesión en memoria cuando se bloquea el almacenamiento. El error de entrada horizontal vuelve al área de marca y Directorio indica una sola sección actual. Caché local v83, sin despliegue.
+- Pasaron `npm run check`, 49 pruebas generales, 40 de PostgreSQL y la [verificación de navegador](auditoria/COMPARATIVA.md). El script opcional `node scripts/audit-browser.mjs` usa Chrome y Playwright del entorno de pruebas para medir la interfaz con una demo aislada. No añade paquetes al cliente ni al servidor.
+- Se revisaron RF06, RF16 y las encuestas existentes. Quedan las pruebas físicas y de proveedores del [seguimiento](auditoria/PROGRESO.md).
+
 - Publicación v82 en GitHub Pages (7b32500). Se verificaron la versión pública, la navegación y las cinco imágenes del carrusel.
 
 - Publicación v80 en GitHub Pages (d6db280) y Supabase. Se verificaron la API, los recursos de la guía de instalación y la respuesta parcial del MP4.

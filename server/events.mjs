@@ -126,6 +126,7 @@ export async function eventDetail(db, member, id) {
   const roster = await db.prepare(`
     SELECT m.id, m.name, m.instrument, m.voice, m.status = 'active' AS active, coalesce(i.value, 'unset') AS intention,
       CASE WHEN ? = 1 THEN coalesce(p.value,'unset') END AS presence,
+      CASE WHEN ? = 1 THEN p.updated_at END AS presence_version,
       CASE WHEN ? = 1 THEN i.reason END AS reason,
       CASE WHEN ? = 1 THEN coalesce(i.version, 0) END AS intention_version
     FROM members m
@@ -135,7 +136,7 @@ export async function eventDetail(db, member, id) {
     WHERE (? = 0 OR em.member_id IS NOT NULL)
       AND (m.status = 'active' OR i.member_id IS NOT NULL OR p.member_id IS NOT NULL)
     ORDER BY m.instrument, m.voice, m.name
-  `).all(Number(canTakeAttendance(member.role)), management, management, id, id, id, event.restricted);
+  `).all(Number(canTakeAttendance(member.role)), Number(canTakeAttendance(member.role)), management, management, id, id, id, event.restricted);
   const attachments = await db.prepare('SELECT id, name, length(content) AS bytes FROM files WHERE event_id = ?').all(id);
   const repertoire = await db.prepare(`SELECT w.*, r.audio_name, coalesce(r.youtube, '') AS youtube
     FROM event_repertoire e JOIN works w ON w.id = e.work_id LEFT JOIN work_recordings r ON r.work_id = w.id
@@ -318,6 +319,7 @@ export async function savePresence(db, actor, eventId, input) {
       'La lista de presencia se abre al empezar un evento sin cancelar.');
     requireThat(Array.isArray(input.rows) && input.rows.length <= 1000, 422, 'Lista de presencia no válida.');
     const member = db.prepare("SELECT id FROM members WHERE id = ? AND status = 'active'");
+    const revision = db.prepare('SELECT updated_at FROM presence WHERE event_id = ? AND member_id = ?');
     const save = db.prepare(`
       INSERT INTO presence VALUES (?, ?, ?, ?, ?)
       ON CONFLICT(event_id,member_id) DO UPDATE SET value = excluded.value,
@@ -328,7 +330,12 @@ export async function savePresence(db, actor, eventId, input) {
       const value = choice(row?.value, ['present','absent','unset'], 'Presencia');
       requireThat(await member.get(id), 404, 'El componente no está activo.');
       requireThat(await invitedToEvent(db,event,id), 404, 'El componente no está convocado.');
-      await save.run(eventId, id, value, actor.id, now());
+      const current = (await revision.get(eventId,id))?.updated_at ?? null;
+      requireThat((row.version ?? null) === current,409,
+        'La lista ha cambiado. Revisa las presencias antes de guardar.', 'presence_conflict');
+      // La marca debe avanzar incluso con dos escrituras en el mismo milisegundo.
+      const stamp = Math.max(Date.now(), (Date.parse(current) || 0) + 1);
+      await save.run(eventId, id, value, actor.id, new Date(stamp).toISOString());
     }
     if (input.rows.length) await audit(db, actor.id, 'presence.update', eventId);
     return { saved: input.rows.length };

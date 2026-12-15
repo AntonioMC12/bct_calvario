@@ -42,6 +42,7 @@ export function tokenHash(request) {
 export async function getMember(db, request) {
   return await db.prepare(`
     SELECT m.id, email, name, instrument, voice, secondary_voice, role, status, email_verified_at, requires_email_verification,
+      catalog_instrument_id, catalog_voice_id, catalog_secondary_voice_id,
       password_enabled, CASE WHEN EXISTS (SELECT 1 FROM google_identities g WHERE g.member_id = m.id)
         THEN 1 ELSE 0 END AS google_linked
     FROM sessions s JOIN members m ON m.id = s.member_id

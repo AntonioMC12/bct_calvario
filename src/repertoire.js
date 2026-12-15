@@ -10,6 +10,11 @@ import { optionLists } from './part-options.js';
 let scope = 'all';
 let query = '';
 let genre = '';
+globalThis.addEventListener?.('calvario:private-cleared', () => {
+  scope = 'all';
+  query = '';
+  genre = '';
+});
 const canManageScores = state => !state.offline && canManageRepertoire(state.member.role);
 const comparePart = new Intl.Collator('es',{ numeric:true, sensitivity:'base' }).compare;
 const byScorePart = (a,b) => comparePart(a.instrument,b.instrument) || comparePart(a.voice,b.voice) || comparePart(a.name,b.name);

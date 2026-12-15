@@ -1,13 +1,13 @@
 # Estado y pendientes de Calvario
 
-Actualizado el 26 de noviembre de 2026. Este fichero recoge el estado del repositorio y los requisitos añadidos desde la especificación funcional 1.1. El [seguimiento del desarrollo](development.md) conserva el historial de entregas y pruebas.
+Revisión parcial del 15 de diciembre de 2026 sobre el inventario del 26 de noviembre. Consulta el [seguimiento del desarrollo](development.md) y la [auditoría local](auditoria/PROGRESO.md).
 
 ## Implementado
 
 | Área | Disponible en el código |
 | --- | --- |
 | Acceso y miembros (RF01–RF08, RF41) | Acceso con contraseña o Google, verificación de correo, aprobación o rechazo y recuperación. El directorio permite crear fichas sin cuenta, vincularles una solicitud aprobada, editar datos de músicos activos y darles de baja conservando el historial. |
-| Permisos (DP02) | Dirección es el único rol de gestión en la app, la API y la base de datos. La migración integra las cuentas de Administración conservando su acceso e historial. |
+| Permisos (DP02, RF06) | El Director General asigna cargos desde Directorio → Editar ficha. Director Musical gestiona eventos, asistencia y repertorio. Personal gestiona asistencia, Material gestiona inventario y préstamos y Comunicación y RRSS gestiona convocatorias. Las antiguas cuentas de Administración conservan el acceso de Dirección. |
 | Calendario y eventos (RF09–RF15) | Vistas Mes y Lista, ficha, creación, edición y cancelación de convocatorias, mapa, PDF adjuntos privados y exportación individual a calendario mediante ICS. |
 | Asistencia (RF17–RF24) | Intención con motivo privado, correcciones por gestión, lista de presencia real independiente, historial propio e informe agregado con CSV e impresión a PDF. |
 | Formaciones (RF25–RF28) | Cuadrícula editable por evento, copia de formaciones, plantillas de posiciones, confirmación al retirar asignaciones y control de ediciones simultáneas. |
@@ -38,6 +38,6 @@ Actualizado el 26 de noviembre de 2026. Este fichero recoge el estado del reposi
 - [ ] **Formaciones (DP06, DP07).** Definir qué formación ven los músicos, los límites de la cuadrícula, qué guardan las plantillas y cómo se tratan las bajas al copiar.
 - [ ] **Archivo musical (DP08, DP09).** Dirección puede configurar sugerencias de géneros. La carga comprueba la estructura del PDF y la sustitución conserva la versión anterior al validar la nueva. Queda acordar géneros oficiales y validar el tamaño y volumen de carga y descarga con el repertorio real.
 - [ ] **Avisos y contenido sin conexión (DP10–DP12).** Acordar audiencias, seguimiento de lectura, caducidad, límites de almacenamiento y tratamiento de copias que dejen de estar disponibles.
-- [ ] **Piloto y operación (DP13, DP15, DP16).** La versión con PostgreSQL 3 está publicada. Antes de migrar se verificó la restauración de una copia en una base aislada. Google está configurado y se ha comprobado la autenticación real hasta el alta de una identidad nueva. Queda comprobar la vinculación de cuentas existentes, configurar y comprobar correo y Web Push con los proveedores reales, programar recordatorios y reintentos y completar las pruebas de aceptación aplicables (CP01–CP14) en iOS y Android físicos.
+- [ ] **Piloto y operación (DP13, DP15, DP16).** La última publicación documentada de la interfaz es v82. El código local contempla el esquema PostgreSQL 17. Queda comprobar la vinculación de cuentas existentes con Google, configurar y comprobar correo y Web Push con los proveedores reales, programar recordatorios y reintentos y completar las pruebas de aceptación aplicables (CP01–CP14) en iOS y Android físicos.
 
-Siguen como propuestas de alcance la designación de responsables desde la app (RF06), el repertorio ordenado por evento (RF16) y la documentación interna, fotos, vídeos y encuestas (AM01–AM04).
+El repertorio ordenado por evento (RF16) ya se configura al crear o editar una convocatoria. Los avisos ya admiten encuestas de respuesta única o múltiple. La documentación interna y las galerías de fotos y vídeos siguen como propuestas de alcance.

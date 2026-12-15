@@ -117,7 +117,8 @@ export async function management(content, ctx, mode, action) {
   const roster = Object.fromEntries(members.filter(member => editableMember(member) && !member.email).map(member =>
     [member.id,[member.name,member.instrument,member.voice].filter(Boolean).join(' · ')]));
   const add = isRequest ? '' : '<a class="button primary" href="' + membersRoute + '/nuevo">' + icon('plus') + 'Añadir miembro</a>';
-  content.innerHTML = back('Gestión','#/gestion') + header(title,isRequest ? listed.length + ' pendientes de revisión' : 'Directorio interno',add) +
+  content.innerHTML = back('Gestión','#/gestion') + header(title,isRequest ?
+    listed.length + (listed.length === 1 ? ' pendiente de revisión' : ' pendientes de revisión') : 'Directorio interno',add) +
     (listed.length ? (!isRequest ? '<div class="member-search"><label class="member-search-field">' + icon('search') + '<span class="sr-only">Buscar componentes</span><input name="query" type="search" placeholder="Buscar componentes…" autocomplete="off"></label><p class="muted" id="member-count" role="status">' + listed.length + ' miembros</p></div>' : '') +
       '<div class="stack member-list">' + listed.map(member => '<article class="card member-card" data-member="' + esc(member.id) +
       '"><div class="member-heading"><span class="avatar">' + initials(member.name) + '</span><div><h2>' + esc(member.name) +
@@ -365,8 +366,8 @@ export async function eventEditor(content, ctx, id) {
     '</div>' + errorRegion + button('Guardar evento') + '</form><div class="stack">' +
     (creating ? '<section class="card"><h2>Documentos</h2><p class="muted">Guarda el evento para adjuntar documentos en PDF.</p></section>' :
       '<section class="card stack"><h2>Documentos</h2>' +
-      (detail.attachments.length ? '<div class="row-list">' + detail.attachments.map(file =>
-        row(file.name,'PDF','/api/files/' + file.id,'file')).join('') + '</div>' : '') +
+      '<div id="event-documents" class="row-list"' + (detail.attachments.length ? '' : ' hidden') + '>' +
+      detail.attachments.map(file => row(file.name,'PDF','/api/files/' + file.id,'file')).join('') + '</div>' +
       '<form id="attachment" class="stack"><label>Adjuntar PDF<input required type="file" name="file" accept="application/pdf,.pdf"></label>' +
       errorRegion + button('Subir documento','secondary') + '</form></section>' +
       '<section class="card stack"><h2>Cancelar convocatoria</h2><p class="muted">El evento seguirá en el calendario y se publicará un aviso.</p>' +
@@ -436,9 +437,13 @@ export async function eventEditor(content, ctx, id) {
   });
   const attachment = content.querySelector('#attachment');
   if (attachment) bindForm(attachment, async input => {
-    await ctx.api('/events/' + id + '/attachments','POST',{ name:input.file.name, content:await pdfContent(input.file) },30000);
+    const saved = await ctx.api('/events/' + id + '/attachments','POST',{ name:input.file.name, content:await pdfContent(input.file) },30000);
+    if (!attachment.isConnected) return;
+    const documents = content.querySelector('#event-documents');
+    documents.insertAdjacentHTML('beforeend',row(input.file.name,'PDF','/api/files/' + saved.id,'file'));
+    documents.hidden = false;
+    attachment.reset();
     ctx.toast('Documento adjuntado');
-    await eventEditor(content,ctx,id);
   });
   const cancel = content.querySelector('#cancel');
   if (cancel) bindForm(cancel, async () => {

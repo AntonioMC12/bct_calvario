@@ -19,7 +19,10 @@
     "build:pilot": "node scripts/build-pilot.mjs",
     "check": "node scripts/check.mjs",
     "test": "node --test \"test/*.test.mjs\"",
-    "test:postgres": "node scripts/test-postgres.mjs"
+    "test:postgres": "node scripts/test-postgres.mjs",
+    "test:browser": "node scripts/audit-browser.mjs",
+    "test:performance": "node scripts/audit-performance.mjs",
+    "test:audit": "npm run check && npm test && npm run test:postgres && npm run test:browser && npm run test:performance"
   },
   "dependencies": {
     "fflate": "0.8.2",

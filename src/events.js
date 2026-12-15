@@ -9,6 +9,11 @@ const today = () => dayKey(new Date());
 let selected = today();
 let mode = 'month';
 let holyWeekYear;
+globalThis.addEventListener?.('calvario:private-cleared', () => {
+  selected = today();
+  mode = 'month';
+  holyWeekYear = undefined;
+});
 const manager = state => !state.offline && canManage(state.member.role);
 const rollManager = state => !state.offline && canTakeAttendance(state.member.role);
 const eventHref = id => '#/calendario/' + id;
@@ -209,7 +214,7 @@ export async function eventPage(content, ctx, id, action) {
     attendanceBadge(event.intention) + '</div>' +
     (pending ? '<div class="callout queue"><strong>' + (pending.error ? 'Cambio sin enviar' : 'Pendiente de envío') +
       '</strong><p>Tu selección local: ' + intention[pending.value] + '</p>' +
-      (pending.error ? '<p>' + esc(pending.error) + '</p>' : '') +
+      (pending.error ? '<p>Respuesta registrada: ' + intention[event.intention] + '</p><p>' + esc(pending.error) + '</p>' : '') +
       button('Retirar cambio local','secondary','id="discard"') + '</div>' : '') +
     (event.reason ? '<p class="muted pre">Motivo privado: ' + esc(event.reason) + '</p>' : '') +
     '<p class="event-description muted">' + icon('clock') + (event.invited === 0 ? 'No estás convocado a este evento.' : open ? 'Puedes responder hasta que termine el día de inicio del evento (hora de Madrid).' :
@@ -365,7 +370,8 @@ function rollCall(content, ctx, event, members) {
     const facts = [['Total',members.length],['Presentes', counts.get('present')?.length ?? 0],
       ['No presentes',counts.get('absent')?.length ?? 0],['Sin registrar',counts.get('unset')?.length ?? 0]];
     form.querySelector('#roll-totals').innerHTML = facts.map(([label,count]) => '<div><dt>' + label + '</dt><dd>' + count + '</dd></div>').join('');
-    form.querySelector('#roll-changes').textContent = changes().length + ' cambios por guardar';
+    const count = changes().length;
+    form.querySelector('#roll-changes').textContent = count + (count === 1 ? ' cambio por guardar' : ' cambios por guardar');
     form.querySelector('#roll-bulk').disabled = !filter().some(member => values.get(member.id) === 'unset');
   }
   function draw() {
@@ -396,9 +402,31 @@ function rollCall(content, ctx, event, members) {
   };
   draw();
   bindForm(form, async () => {
-    const rows = changes().map(member => ({ id:member.id, value:values.get(member.id) }));
+    const rows = changes().map(member => ({ id:member.id, value:values.get(member.id), version:member.presence_version }));
     if (!rows.length) { ctx.toast('No hay cambios de presencia por guardar'); return; }
-    await ctx.api('/events/' + event.id + '/presence','PUT',{ rows });
+    try {
+      await ctx.api('/events/' + event.id + '/presence','PUT',{ rows });
+    } catch (error) {
+      if (error.code !== 'presence_conflict') throw error;
+      const { roster } = await ctx.api('/events/' + event.id);
+      if (!form.isConnected) return;
+      const latest = new Map(roster.filter(row => row.active).map(row => [row.id,row]));
+      for (const member of members) {
+        const remote = latest.get(member.id);
+        if (!remote || remote.presence == null) throw new Error('La convocatoria ha cambiado. Vuelve a abrir la lista.');
+        if (remote.presence_version === member.presence_version) continue;
+        const local = values.get(member.id);
+        if (local === member.presence || local === remote.presence ||
+          !await ctx.confirmAction('Revisar presencia',member.name + ' · En la lista: ' + presence[remote.presence] +
+            '. Tu selección: ' + presence[local] + '. Al volver se conserva la de la lista.', 'Mantener mi selección')) {
+          values.set(member.id,remote.presence);
+        }
+        member.presence = remote.presence;
+        member.presence_version = remote.presence_version;
+      }
+      draw();
+      throw new Error('Lista actualizada. Revisa los cambios pendientes y vuelve a guardar si corresponde.');
+    }
     await ctx.refresh();
     ctx.toast('Presencia guardada');
     ctx.go(eventHref(event.id));

@@ -8,7 +8,8 @@ import { samplePdf } from '../scripts/sample-pdf.mjs';
 import { canRespondToEvent, localMinute, madridInstant } from '../src/time.js';
 import { sendDueReminders } from '../server/events.mjs';
 import { unzipSync } from 'fflate';
-import { samePart } from '../src/parts.js';
+import { partMatch, samePart } from '../src/parts.js';
+import { offlineWorks } from '../src/storage.js';
 
 const { db,close } = await testStore();
 const mailbox = [];
@@ -324,6 +325,7 @@ test('intención, reintento idempotente, corrección y privacidad', async () => 
   const publicRow = await roster(newcomer);
   assert.equal(publicRow.reason,null);
   assert.equal(publicRow.presence,null);
+  assert.equal(publicRow.presence_version,null);
   assert.equal(publicRow.intention_version,null);
   assert.equal((await musician(path)).data.event.reason,update.reason);
   const correction = path + '/intention/' + ids.musician;
@@ -353,6 +355,26 @@ test('la lista se puede habilitar por evento y conserva las presencias registrad
   assert.ok(report.data.rows.some(row => row.id === disabled.data.id && row.present === 1));
   const futureRoll = await director('/events','POST',{ ...future,roll_call:true });
   assert.equal((await director('/events/' + futureRoll.data.id + '/presence','PUT',marks)).status,409);
+});
+
+test('presencia detecta versiones antiguas por componente y revierte el lote en conflicto',async () => {
+  const path = '/events/' + (await director('/events','POST',previous)).data.id;
+  const mark = (id,value,version = null) => ({ id,value,version });
+  const read = async () => (await admin(path)).data.roster.find(row => row.id === ids.musician);
+  const save = (user,...rows) => user(path + '/presence','PUT',{ rows });
+  assert.equal((await read()).presence_version,null);
+  assert.equal((await save(director,mark(ids.musician,'present'))).status,200);
+  const first = await read();
+  assert.ok(first.presence_version);
+  const conflict = await save(admin,mark(ids.admin,'absent'),mark(ids.musician,'absent'));
+  assert.equal(conflict.status,409);
+  assert.equal(conflict.data.code,'presence_conflict');
+  assert.equal((await read()).presence,'present');
+  assert.equal((await save(admin,mark(ids.admin,'present'))).status,200);
+  assert.equal((await save(admin,mark(ids.musician,'absent',first.presence_version))).status,200);
+  assert.notEqual((await read()).presence_version,first.presence_version);
+  assert.equal((await save(director,mark(ids.musician,'unset',first.presence_version))).status,409);
+  assert.equal((await read()).presence,'absent');
 });
 
 test('la intención cierra al terminar el día en Madrid y la presencia es independiente', async () => {
@@ -498,9 +520,57 @@ test('el catálogo vincula por ID las fichas y los PDF con coincidencia inequív
   }
 });
 
+test('catálogo, PDF, ZIP y copia local conservan las partes al vincular referencias',async () => {
+  const instrument = 'Instrumento de referencia';
+  const route = '/management/members/' + ids.musician;
+  const profile = { name:'Cuenta musician',instrument,voice:'1',secondary_voice:'2' };
+  const work = (await director('/works','POST',{ title:'Comparación por ID',authors:'Demo',genre:'Marcha' })).data;
+  const create = async (kind,label) => {
+    const result = await director('/catalog-values','POST',{kind,label,instrument});
+    assert.equal(result.status,201);
+    return result.data.id;
+  };
+  const key = await create('instrument',instrument);
+  try {
+    for (const label of ['1','2','3','Primera']) await create('voice',label);
+    assert.equal((await director(route,'PUT',profile)).status,200);
+    const scores = [];
+    for (const voice of ['1','2','','Primera','3','1 A']) {
+      const name = 'voz-' + scores.length + '.pdf';
+      const result = await director('/works/' + work.id + '/scores','POST',{
+        instrument,voice,name,content:samplePdf(name).toString('base64'),
+      });
+      assert.equal(result.status,201);
+      scores.push(result.data.id);
+    }
+    assert.equal((await director('/scores/approve','PUT',{ ids:scores })).status,200);
+    for (const linked of [true,false]) {
+      if (!linked) assert.equal((await director('/catalog-values/' + key,'DELETE',{})).status,200);
+      const { member,works } = (await musician('/dashboard')).data;
+      assert.equal(member.catalog_instrument_id,linked ? key : null);
+      const expected = new Set(scores.slice(0,4));
+      const chosen = works.find(item => item.id === work.id).scores;
+      assert.deepEqual(new Set(chosen.map(score => score.id)),expected);
+      if (linked) assert.deepEqual(chosen.map(s => partMatch(s,member)).sort(),['alias','catalog','catalog','common']);
+      const full = (await director('/dashboard')).data.works.filter(item => item.id === work.id);
+      assert.deepEqual(new Set(offlineWorks(full,member)[0].scores.map(s => s.id)),expected);
+      for (const id of scores) assert.equal((await musician('/files/' + id)).status,expected.has(id) ? 200 : 404);
+      const zip = await musician('/scores/export','POST',{ ids:[...expected] });
+      assert.equal(Object.keys(unzipSync(zip.data)).length,4);
+      assert.equal((await musician('/scores/export','POST',{ ids:scores })).status,404);
+    }
+  } finally {
+    await director(route,'PUT',{name:profile.name,instrument:'Corneta',voice:'Primera',secondary_voice:''});
+  }
+});
+
 test('las variantes de las voces solo coinciden dentro del mismo instrumento y parte', () => {
   const member = (instrument,voice,secondary_voice = '') => ({ instrument,voice,secondary_voice });
   const score = (instrument,voice) => ({ instrument,voice });
+  const linked = { ...member('Corneta','1'),catalog_instrument_id:'a',catalog_voice_id:'v' };
+  assert.equal(partMatch({...linked,voice:'2'},linked),null);
+  assert.equal(partMatch({...linked,catalog_instrument_id:'b'},linked),null);
+  assert.equal(partMatch(score('Corneta','Primera'),linked),'legacy');
   assert.ok(samePart(score('Bombardino','1°'),member('Bombardino','Primera')));
   assert.ok(samePart(score('Bombardino','2.º'),member('Bombardino','Voz 1','Segunda voz')));
   assert.ok(samePart(score('Trompeta','Trompeta 1ª A'),member('Trompeta','Primera A')));
@@ -1070,7 +1140,8 @@ test('el Director General asigna cargos y sus permisos respetan los destinatario
   assert.equal((await director(rolePath(materialId),'PUT',{ role:'personnel_manager' })).status,200);
   assert.equal((await material('/material')).status,403);
   assert.equal((await material('/events','POST',future)).status,403);
-  assert.equal((await material(presence,'PUT',{ rows:[{ id:individualId,value:'absent' }] })).status,200);
+  const version = (await material('/events/' + past.data.id)).data.roster.find(row => row.id === individualId).presence_version;
+  assert.equal((await material(presence,'PUT',{ rows:[{ id:individualId,value:'absent',version }] })).status,200);
   assert.equal((await material('/reports/attendance','POST',period)).status,200);
   const personnel = await material('/events/' + past.data.id);
   assert.ok(personnel.data.roster.every(member => member.reason === null));

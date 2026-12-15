@@ -23,11 +23,23 @@ function normalizeVoice(value, instrument) {
   return number ? [number,match[3] ?? match[4]].filter(Boolean).join(' ') : part;
 }
 
-export function samePart(file, member) {
+// Las referencias nunca autorizan una parte que las etiquetas originales excluyen.
+// Las copias previas a las referencias y las variantes ordinales conservan su lectura.
+export function partMatch(file, member) {
   const instrument = normalizePartLabel(member.instrument);
-  if (!instrument || normalizePartLabel(file.instrument) !== instrument) return false;
-  if (!normalizePartLabel(file.voice)) return true;
+  if (!instrument || normalizePartLabel(file.instrument) !== instrument) return null;
+  if (file.catalog_instrument_id && member.catalog_instrument_id &&
+      file.catalog_instrument_id !== member.catalog_instrument_id) return null;
+  if (!normalizePartLabel(file.voice)) return 'common';
   const voice = normalizeVoice(file.voice,instrument);
-  const secondary = normalizeVoice(member.secondary_voice,instrument);
-  return voice === normalizeVoice(member.voice,instrument) || (Boolean(secondary) && voice === secondary);
+  const primary = voice === normalizeVoice(member.voice,instrument);
+  const secondary = Boolean(voice) && voice === normalizeVoice(member.secondary_voice,instrument);
+  if (!primary && !secondary) return null;
+  if (!file.catalog_voice_id || !file.catalog_instrument_id || !member.catalog_instrument_id) return 'legacy';
+  if ((primary && file.catalog_voice_id === member.catalog_voice_id) ||
+      (secondary && file.catalog_voice_id === member.catalog_secondary_voice_id)) return 'catalog';
+  // Distintas entradas para una misma voz normalizada se tratan como alias históricos.
+  return 'alias';
 }
+
+export const samePart = (file,member) => partMatch(file,member) !== null;

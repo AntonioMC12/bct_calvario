@@ -3,41 +3,48 @@ import { apiBase } from './runtime.js';
 export const hosted = apiBase !== '/api';
 const key = 'calvario:session:' + new URL('../',import.meta.url).pathname;
 const pendingKey = key + ':logout';
-const read = (storage,name) => { try { return storage.getItem(name); } catch { return null; } };
-const write = (storage,name,value) => { try { value === null ? storage.removeItem(name) : storage.setItem(name,value); } catch {} };
-let session = hosted ? read(localStorage,key) || read(sessionStorage,key) : null;
+// El navegador puede denegar incluso la lectura de la propiedad de window.
+const read = (storage,name) => { try { return globalThis[storage].getItem(name); } catch { return null; } };
+const write = (storage,name,value) => {
+  try {
+    const target = globalThis[storage];
+    if (value === null) target.removeItem(name);
+    else target.setItem(name,value);
+  } catch { /* La sesión sigue disponible en memoria. */ }
+};
+let session = hosted ? read('localStorage',key) || read('sessionStorage',key) : null;
 if (hosted && session) {
-  write(localStorage,key,session);
-  write(sessionStorage,key,null);
+  write('localStorage',key,session);
+  write('sessionStorage',key,null);
 }
 
 export function suspendSession() {
-  if (hosted && session) write(localStorage,pendingKey,session);
+  if (hosted && session) write('localStorage',pendingKey,session);
   clearSession();
 }
 
 export function clearSession() {
   session = null;
-  if (hosted) write(localStorage,key,null);
-  write(sessionStorage,key,null);
+  if (hosted) write('localStorage',key,null);
+  write('sessionStorage',key,null);
 }
 
 export function captureSession(path,result) {
   if (!hosted) return;
   if (path === '/logout') {
-    write(localStorage,pendingKey,null);
-    write(sessionStorage,pendingKey,null);
+    write('localStorage',pendingKey,null);
+    write('sessionStorage',pendingKey,null);
     clearSession();
   } else if (typeof result.sessionToken === 'string' && /^[a-f0-9]{64}$/.test(result.sessionToken)) {
     session = result.sessionToken;
-    write(localStorage,key,session);
+    write('localStorage',key,session);
     delete result.sessionToken;
   }
 }
 
 export function backend(path, options = {}) {
   const headers = new Headers(options.headers);
-  const token = path === '/logout' && hosted ? session || read(localStorage,pendingKey) || read(sessionStorage,pendingKey) : session;
+  const token = path === '/logout' && hosted ? session || read('localStorage',pendingKey) || read('sessionStorage',pendingKey) : session;
   if (token) headers.set('X-Calvario-Session',token);
   return fetch(apiBase + path,{ cache:'no-store', ...options,headers,
     credentials:hosted ? 'omit' : 'same-origin' });

@@ -135,7 +135,7 @@ Genera un par de claves VAPID con `npx --no-install web-push generate-vapid-keys
 
 Al entrar en **Inicio** desde un navegador móvil, Calvario explica cómo añadir la app a la pantalla de inicio. Al abrirla desde el icono, el miembro puede elegir **Activar notificaciones** en Inicio y aceptar el permiso del dispositivo. También puede gestionarlas desde **Perfil → Notificaciones**. En iPhone y iPad, el permiso se solicita desde la app instalada.
 
-El servidor registra el aviso y encola su envío a las sesiones suscritas. El texto visible dice que hay un aviso nuevo en Calvario, sin mostrar los detalles de la convocatoria en la pantalla bloqueada. La lectura se confirma en la bandeja. Al cerrar sesión se retira la suscripción de esa sesión y, cuando caduca, hay que activar de nuevo los avisos. La demo deja desactivado el envío push real.
+El servidor registra el aviso y encola su envío a las sesiones suscritas. Los recordatorios pueden mostrar el título de la convocatoria y los minutos que faltan incluso con la pantalla bloqueada. Evita información privada en el título. Los demás avisos muestran mensajes breves según el tipo. La lectura se confirma en la bandeja y, para avisos vinculados, también al abrir la convocatoria o responder. Al cerrar sesión se retira la suscripción de esa sesión y, cuando caduca, hay que activar de nuevo los avisos. La demo deja desactivado el envío push real.
 
 ## Probar sin conexión
 
