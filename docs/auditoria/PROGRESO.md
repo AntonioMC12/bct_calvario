@@ -1,5 +1,9 @@
 # Progreso de la auditoría
 
+## Publicación del piloto · 15 de diciembre de 2026
+
+**Verificada.** Tras la auditoría local se autorizó y publicó la web v84 (`6500887`) y la API v30. Se comprobaron los diez archivos cambiados, la salud de la API y el acceso anónimo en escritorio, tableta y móvil emulados en Chrome. Sin migraciones ni cambios en datos reales. Véase el [registro de publicación](../development.md). Siguen pendientes las verificaciones físicas y de proveedores.
+
 ## Ejecución de las fases 1–3 · 15 de diciembre de 2026
 
 **Estado general · Verificada en local.** Fase actual de cierre técnico, caché v84. Completadas 13 de 13 actuaciones autorizadas (100 % del bloque local). En la auditoría integral son 13 de 20 entradas (65 %). El primer bloque A1–A4 se contabiliza aparte.
@@ -57,6 +61,6 @@ Al cerrar el diagnóstico había 18 entradas pendientes y 2 bloqueadas. El estad
 - **Pendiente** · Validar acceso, instalación, navegación y descargas en iOS y Android físicos (CP01–14). No se dispone de esos dispositivos en esta sesión.
 - **Bloqueada** · La comprobación de extremo a extremo con Google, correo y Web Push requiere cuentas y proveedores de prueba configurados. La demo no realiza envíos reales.
 - **Pendiente** · Decisiones de producto sobre catálogo, conservación, asistencia y formaciones detalladas en [Estado y pendientes](../estado-y-pendientes.md). No se dedujeron reglas nuevas.
-- **Pendiente** · Valorar la publicación tras las pruebas de aceptación. No se ha desplegado ni modificado el piloto.
+- **Verificada** · Publicación posterior incluida en v84. Véase el registro de publicación al inicio.
 
 Estados de seguimiento disponibles: Pendiente, En progreso, Implementada, Verificada, Bloqueada y Descartada con justificación.

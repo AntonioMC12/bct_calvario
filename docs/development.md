@@ -1,5 +1,11 @@
 # Seguimiento del desarrollo
 
+## 2026-12-15 · Publicación autorizada del piloto v84
+
+- Código `cb01857`, función `calvario-api` versión 30 activa y [GitHub Pages](https://antoniomc12.github.io/bct_calvario/) en `6500887`. El piloto ya tenía el esquema 17. Sin migraciones ni cambios en datos reales.
+- Antes de publicar pasó `npm run test:audit` con 52 pruebas generales, 42 de PostgreSQL, navegador y rendimiento.
+- Tras publicar, HTTP 200 en portada, salud (ready) y sesión anónima. Los diez archivos modificados coinciden con la compilación al normalizar los saltos de línea. Acceso revisado en Chrome a 1440, 768 y 390 px sin desbordamiento horizontal. Capturas locales en `tmp/audit/piloto-*.png`. Los flujos autenticados se probaron en local.
+
 ## 2026-12-15 · Fases 1–3 de la auditoría · v84 local
 
 - RF01, RF04, RF11, RF13, RF22, CP05 y CP11. La revisión de presencia usa la fecha de modificación por componente y revierte cambios conflictivos. Los editores conservan su estado al reconectar en la misma sesión y los adjuntos se actualizan por separado. Al salir se reinician los filtros. Alta accesible con texto ampliado.
