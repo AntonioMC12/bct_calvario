@@ -74,6 +74,7 @@ function toast(message) {
 }
 
 async function reset(member = null) {
+  noticeFilter = 'all';
   state.member = member;
   state.data = null;
   state.pending = {};
@@ -121,6 +122,10 @@ function bootstrap() {
 }
 
 async function restore() {
+  if (state.offline && navigator.onLine) toast('');
+  const knownConflicts = new Set(Object.values(state.pending).filter(item => item.error).map(item => item.key));
+  const editor = shell.querySelector('#event-form, .roll-call, #save-formation');
+  const previous = state.member;
   let local;
   try {
     if (localSignoutPending()) {
@@ -152,7 +157,17 @@ async function restore() {
       toast(error.message);
     }
   }
+  // Mantener el DOM del editor conserva también archivos, selección, foco y versiones originales.
+  if (editor?.isConnected && state.data && previous?.id === state.member?.id &&
+      state.member?.status === 'active' && previous.role === state.member.role) {
+    updateConnectionBanner();
+    updateNoticeCount();
+    return;
+  }
   await render();
+  if (!state.offline && Object.values(state.pending).some(item => item.error && !knownConflicts.has(item.key))) {
+    shell.querySelector('#connection a, #connection [data-withdraw]')?.focus();
+  }
 }
 
 function setPending(eventId, update) {
@@ -230,7 +245,8 @@ async function respond(event, value, reason) {
 
 async function logout() {
   const count = Object.keys(getLocal().pending).length;
-  if (count && !await confirmAction('¿Cerrar sesión?', 'Hay ' + count + ' cambios sin enviar. Se retirarán al cerrar sesión.', 'Cerrar sesión')) return;
+  if (count && !await confirmAction('¿Cerrar sesión?', count === 1 ? 'Hay un cambio sin enviar. Se retirará al cerrar sesión.' :
+    'Hay ' + count + ' cambios sin enviar. Se retirarán al cerrar sesión.', 'Cerrar sesión')) return;
   try {
     if (state.offline) markLocalSignout();
     else await api('/logout', 'POST', {});
@@ -498,13 +514,34 @@ const context = { state, api, refresh, render, toast, go, respond, confirmAction
 function updateConnectionBanner() {
   const slot = shell.querySelector('#connection');
   if (!slot || !state.data) return;
-  const changes = Object.keys(state.pending).length;
+  const entries = Object.entries(state.pending);
+  const changes = entries.length;
+  const conflicts = entries.filter(([,change]) => change.error);
+  const review = conflicts.map(([id,change],index) => {
+    const event = state.data.events.find(item => item.id === id);
+    if (event) return row(event.title,displayTime(event.starts) + ' · Revisar respuesta','#/calendario/' + id,'clipboard');
+    return '<div class="stack"><p>Convocatoria no disponible · ' + esc(intention[change.value]) + '</p>' +
+      button('Retirar cambio local','secondary','data-withdraw="' + index + '"') + '</div>';
+  }).join('');
+  const retry = state.offline || changes > conflicts.length;
   slot.innerHTML = state.offline || changes ? '<aside class="callout connection"><div><strong>' +
-    (state.offline ? 'Sin conexión' : 'Respuestas por revisar') + '</strong><p>' +
+    (state.offline ? 'Sin conexión' : conflicts.length ? 'Respuestas por revisar' : 'Pendiente de envío') + '</strong><p>' +
     (state.offline ? 'Datos guardados · ' + displayTime(state.data.updatedAt) : '') +
-    (changes ? (state.offline ? ' · ' : '') + changes + ' cambios locales' : '') +
-    '</p></div>' + button('Reintentar','secondary','id="reconnect"') + '</aside>' : '';
+    (changes ? (state.offline ? ' · ' : '') + changes + (changes === 1 ? ' cambio local' : ' cambios locales') : '') +
+    '</p></div>' + (retry ? button('Reintentar','secondary','id="reconnect"') : '') +
+    (review ? '<div class="row-list">' + review + '</div>' : '') + '</aside>' : '';
+  for (const control of slot.querySelectorAll('[data-withdraw]')) control.onclick = async () => {
+    const [id,change] = conflicts[control.dataset.withdraw];
+    if (await confirmAction('¿Retirar cambio local?', 'Esta respuesta pendiente se eliminará del dispositivo.', 'Retirar') &&
+        control.isConnected && getLocal().pending[id]?.key === change.key) setPending(id,null);
+  };
   slot.querySelector('#reconnect')?.addEventListener('click', bootstrap);
+  for (const link of slot.querySelectorAll('a')) link.onclick = event => {
+    if (link.hash === location.hash && shell.querySelector('#discard')) {
+      event.preventDefault();
+      shell.querySelector('#discard').focus();
+    }
+  };
 }
 
 function updateNoticeCount() {
@@ -546,6 +583,18 @@ function refreshRequestCount() {
   }
 }
 
+// En la barra inferior se entra en Gestión desde Perfil. En escritorio tiene enlace propio.
+const desktopNav = matchMedia('(min-width: 780px)');
+function updateManagementNav() {
+  const managementLink = shell.querySelector('.rail nav a[href="#/gestion"]');
+  if (!managementLink || !currentRoute.match(/^#\/?gestion(?:\/|$)/)) return;
+  const profileLink = shell.querySelector('.rail nav a[href="#/perfil"]');
+  const [active,inactive] = desktopNav.matches ? [managementLink,profileLink] : [profileLink,managementLink];
+  inactive.removeAttribute('aria-current');
+  active.setAttribute('aria-current','page');
+}
+desktopNav.addEventListener('change',updateManagementNav);
+
 async function render({ loadingNotice = false } = {}) {
   stopRecording();
   const token = ++rendering;
@@ -568,8 +617,7 @@ async function render({ loadingNotice = false } = {}) {
   const brand = '<a class="brand" href="#/inicio">' + emblem + 'Calvario</a>';
   shell.innerHTML = '<a class="skip" href="#content">Saltar al contenido</a><div class="layout"><aside class="rail">' +
     brand + '<nav aria-label="Navegación principal">' + nav +
-    (hasManagementTools(state) ? '<a href="#/gestion"' + (route === 'gestion' ? ' aria-current="page"' : '') +
-    '>' + icon('gestion') + '<span>Gestión</span></a>' : '') +
+    (hasManagementTools(state) ? '<a href="#/gestion">' + icon('gestion') + '<span>Gestión</span></a>' : '') +
     '</nav><a class="rail-footer" href="#/perfil"><span class="avatar">' + profileAvatar(state.member) + '</span>' +
     '<span class="rail-person"><strong>' + esc(state.member.name) + '</strong><span>' + esc(role[state.member.role]) + '</span></span></a>' +
     '</aside><div class="main-area">' +
@@ -577,6 +625,7 @@ async function render({ loadingNotice = false } = {}) {
     emblem + '</a><span>' + esc(pageLabel) + '</span></div><a class="avatar" href="#/perfil" aria-label="Mi perfil">' +
     profileAvatar(state.member) + '</a></div><main id="content" tabindex="-1">' +
     '<div id="connection"></div><div id="view" data-section="' + esc(route) + '" data-root="' + (!id) + '"></div></main></div></div>';
+  updateManagementNav();
   const skip = shell.querySelector('.skip');
   skip.addEventListener('click', event => { event.preventDefault(); shell.querySelector('main').focus(); });
   updateConnectionBanner();
